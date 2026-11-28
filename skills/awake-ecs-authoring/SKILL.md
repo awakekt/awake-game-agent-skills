@@ -12,7 +12,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-25'
+  last-updated: '2026-11-29'
 ---
 
 # Authoring ECS components, systems and scenes in Awake
@@ -116,6 +116,9 @@ components, combat/skill state transitions, animation systems, or audio triggers
 4. **Use `:awake:scene:audio` (`AudioSystem`, `AudioSource`, `AudioListener`, `AudioCueQueue`)**:
    - Awake's `AudioSystem` does 3D spatial attenuation and stereo panning. It also drains every
      `AudioCueQueue` each frame, so one-shot gameplay SFX need no audio system of your own.
+5. **One stat-bonus aggregator, pure formula snapshots, and exhaustive sealed events**:
+   - Route all modifier sources (equipment, buffs, companions, passives) through **one** aggregator and reusable cache stamp — never sum raw source maps ad hoc across combat, ability, loot, or UI systems.
+   - Keep stat/combat formulas pure over flat snapshots returning sealed outcomes, prefer typed stat keys over scattered string literals, and match sealed plugin/gameplay events with exhaustive `when` (never partial `if (event is ...)` filters). See [gameplay-cues-and-state.md](references/gameplay-cues-and-state.md).
 
 ## Systems
 
@@ -241,4 +244,5 @@ through to whatever outer extension does match.
 - [ ] Editor tool parameters and asset references live in ECS components on the entity, never in UI-only memory.
 - [ ] No Compose UI (`com.awakekt.awake.compose.*`), window registries, or per-window `AutoCloseable` store wrappers inside ECS `System` classes; bridge UI/HUD stores via `SceneBridge` + `ContextualEffectDrainer` at the session boundary (`awake-state-management`).
 - [ ] Closed/idle HUD and window systems early-return before projecting view models or lists, project views only when state changes, watermark async/unloaded attempts separately from rendered state, and stay under a per-system idle allocation ceiling ([system-perf-and-memory.md](references/system-perf-and-memory.md)).
+- [ ] Modifiers flow through one stat aggregator/stamp, combat math uses pure snapshot inputs, and sealed plugin/gameplay events use exhaustive `when` ([gameplay-cues-and-state.md](references/gameplay-cues-and-state.md)).
 - [ ] New nested DSL receivers are `@DslMarker`-annotated.
