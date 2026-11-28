@@ -12,7 +12,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-29'
+  last-updated: '2026-11-28'
 ---
 
 # Authoring ECS components, systems and scenes in Awake
