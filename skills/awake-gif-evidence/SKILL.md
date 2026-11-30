@@ -4,7 +4,7 @@ description: Turn a headless Awake test run into an animated GIF that proves a c
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-27'
+  last-updated: '2026-11-29'
 ---
 
 # Awake: GIF Evidence
@@ -60,6 +60,22 @@ Rules for the run:
   say so in the caption.
 - For a before clip, run the same test on the base branch with the fix reverted, at the same size,
   seed and step.
+
+## High-refresh (`>60 Hz`) stutter and smoothness proofs
+
+When proving a 90/120/240 Hz smoothness or reconciliation stutter fix (see
+[awake-motion-net-verification](../awake-motion-net-verification/SKILL.md)), a 60 Hz clip or a
+decimated every-5th-frame capture hides 0-fixed-step freezes completely:
+
+1. **Step at the display rate**, not 60 Hz (e.g., `step = 1f / 120f` for 120 Hz phones), and read
+   back **every** rendered frame across the active window (30–60 consecutive frames).
+2. **Write `frames.csv` beside the PNGs** (`idx,frame,x,y,z,delta_m,frozen`) from the same run so
+   the clip carries exact per-frame displacement, `frozen` frame count, and `min / avg / max` deltas.
+3. **Play back in slow motion** (10–12 fps, i.e. 10x slow-mo for 120 Hz) so an 8.3 ms freeze frame
+   alternating with a 2x jump is immediately visible to the human eye.
+4. **Pair with a thin telemetry strip** when stitching Before and After side by side: a per-frame
+   displacement bar chart and live frozen-frame counter underneath the 3D viewport make zero-movement
+   stutter unmistakable without cluttering the character.
 
 ## Encode the GIF
 
@@ -133,11 +149,16 @@ ffmpeg -y -framerate 12 -i frames/frame-%04d.png -vf "scale=480:-2" \
 
 ## Check before posting
 
+- Inspect at least one rendered PNG from the test scene *before* running the full Before/After pair
+  to verify framing, lighting, and model orientation (for example, matching the game scene's child
+  model yaw so a character does not visually run backwards in a synthetic capture scene).
 - Open the GIF and watch it through once. Confirm it shows the claimed motion, not a still frame or
   a black one, which a read before the first draw returns.
 - Confirm the before and after clips use the same size, step and starting state.
 - See
   [awake-render-headless-verification](https://github.com/awakekt/awake-agent-skills/blob/main/skills/awake-render-headless-verification/SKILL.md)
-  for proving a headless run really ran, and
+  for proving a headless run really ran,
+  [awake-motion-net-verification](../awake-motion-net-verification/SKILL.md) for high-refresh-rate
+  movement and reconciliation assertions, and
   [awake-render-debug-views](../awake-render-debug-views/SKILL.md) when the clip should show what a
   shader computed.

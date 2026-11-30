@@ -248,3 +248,55 @@ lastTime = now
    Verify cue emission, that the hold sound always stops on an interrupt, normalized marker
    crossings, and .ogg/.wav asset quality (earshot CLAP/Whisper/LUFS/loop-seam checks) using
    [awake-audio-verification](../../awake-audio-verification/SKILL.md).
+
+---
+
+## 6. Single Stat Aggregator, Pure Formula Snapshots, and Exhaustive Event Handling
+
+### Anti-patterns to forbid
+1. **Per-system modifier summation**: Combat reads `equipment + buffs`, abilities read `equipment + buffs`,
+   loot reads `equipment + buffs`, and UI reads `equipment + buffs`. When a new modifier source
+   (companions, passive codex, titles) is added, half the systems silently miss it, and every
+   consumer duplicates 6–8 manual cache fields (`builtGear`, `builtBuffs`, `builtCompanion`, ...).
+2. **Mixing `World` / `Entity` lookups with 10-parameter math**: Passing `World`, `Entity`, and
+   `@Suppress("LongParameterList")` arguments into damage, accuracy, or mitigation formulas ties
+   pure math to ECS setup and makes unit tests heavy and brittle.
+3. **Partial `if (event is ...)` checks on sealed plugin/gameplay events**: Handling only
+   `if (event is AttackEvent.Released)` silently drops sibling variants (`AttackEvent.Missed`,
+   `AttackEvent.Blocked`), leaving players with zero visual or network feedback when attacks miss.
+
+### Correct pattern: One Aggregator + Pure Snapshot Formulas + Exhaustive `when`
+
+```kotlin
+// 1. Single source of truth for combining all modifier sources (your game's own types).
+fun World.statBonus(entity: Entity, stat: StatKey): Int =
+    (get<EquipmentBonuses>(entity)?.get(stat) ?: 0) +
+        (get<ActiveBuffs>(entity)?.get(stat) ?: 0) +
+        (get<CompanionBonuses>(entity)?.get(stat) ?: 0) +
+        (get<PassiveCollection>(entity)?.get(stat) ?: 0)
+
+// 2. Pure combat math over flat snapshots returning a sealed outcome (zero ECS setup in unit tests).
+data class CombatSnapshot(val level: Int, val accuracy: Int, val evasion: Int, val blockRate: Int, val attack: Int, val defense: Int)
+
+sealed interface StrikeOutcome {
+    data object Miss : StrikeOutcome
+    data class Hit(val amount: Int, val critical: Boolean, val blocked: Boolean) : StrikeOutcome
+}
+
+fun resolveStrike(attacker: CombatSnapshot, defender: CombatSnapshot, roll: () -> Int): StrikeOutcome {
+    // Pure, deterministic math testable without constructing a World.
+    ...
+}
+
+// 3. Exhaustive event handling at the adapter edge — forgetting a variant is a compile error.
+when (val outcome = resolveStrike(attackerSnap, defenderSnap, roll)) {
+    is StrikeOutcome.Miss -> recordMiss(attacker, target)
+    is StrikeOutcome.Hit -> recordHit(attacker, target, outcome.amount, outcome.critical, outcome.blocked)
+}
+```
+
+- When caching derived state on a 60 Hz hot path, wrap the source-revision checks in **one**
+  reusable cache-stamp helper rather than repeating individual source-comparison
+  fields in each system.
+- When you add a new modifier source to the game, wire it into the single aggregator and stamp
+  once — every combat, ability, loot, and UI consumer picks it up automatically.
