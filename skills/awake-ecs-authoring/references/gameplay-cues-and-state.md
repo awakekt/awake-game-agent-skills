@@ -300,3 +300,72 @@ when (val outcome = resolveStrike(attackerSnap, defenderSnap, roll)) {
   fields in each system.
 - When you add a new modifier source to the game, wire it into the single aggregator and stamp
   once — every combat, ability, loot, and UI consumer picks it up automatically.
+
+---
+
+## 7. Data-Driven Tier Enums and O(1) Lookup Tables in Game Rules
+
+### Anti-patterns to forbid
+1. **Duplicated numeric-range `if / else` chains across systems and rules**: Writing
+   `if (rankCode >= 16)` in combat, `if (rankCode < 24)` in ability gating, and
+   `if (rankCode in 16..23)` in progression/UI invites off-by-tier bugs and grows cyclomatic
+   complexity every time a tier rule changes.
+2. **Linear scans or alias chains on hot paths**: Running `entries.firstOrNull { ... }` with
+   string interpolation or long `if / else if` alias chains inside `System.update` or per-frame
+   HUD projection.
+3. **Catch-all `else ->` branches over domain enums or bloated enum constructors**: Adding an
+   `else` hides newly introduced tiers from the compiler; stuffing 8+ raw booleans into an enum
+   constructor trips static-analysis parameter-list limits when correlated flags can be derived.
+
+### Correct pattern: Rich Tier Enum + Lazy O(1) Tables + Exhaustive `when`
+
+Keep closed domain tier tables once on a game-owned `enum class` (deriving correlated flags as
+computed properties), expose lazy O(1) `Map`s on `*Table` types for data lookups, and switch
+exhaustively without `else` wherever tier-specific formulas differ:
+
+```kotlin
+// Your game's own closed tier rules in one place (zero duplicated numeric ranges).
+enum class ProgressionTier(
+    val codeRange: IntRange,
+    val maxLevel: Int,
+    val levelSuffix: String = "",
+    val advanced: Boolean = false,
+    val earnsSkillPoints: Boolean = true,
+) {
+    Novice(0..0, maxLevel = 15),
+    Apprentice(1..5, maxLevel = 60),
+    Specialist(6..15, maxLevel = 120),
+    Master(16..23, maxLevel = 120, levelSuffix = "-M", advanced = true, earnsSkillPoints = false),
+    Paragon(24..31, maxLevel = 130, levelSuffix = "-P", advanced = true, earnsSkillPoints = false),
+    Ascendant(32..39, maxLevel = 170, levelSuffix = "-P", advanced = true, earnsSkillPoints = true),
+    ;
+
+    val halfExperience: Boolean get() = advanced
+    val extraStatPoint: Boolean get() = advanced
+    val bypassesSkillLevelGate: Boolean get() = advanced
+
+    companion object {
+        private val BY_CODE: Map<Int, ProgressionTier> = buildMap {
+            for (tier in entries) for (code in tier.codeRange) put(code, tier)
+        }
+
+        fun of(code: Int?): ProgressionTier = code?.let(BY_CODE::get) ?: Novice
+    }
+}
+
+// Callers read properties or switch exhaustively — adding a tier forces every rule to update:
+fun parentCode(code: Int): Int? = when (ProgressionTier.of(code)) {
+    ProgressionTier.Novice -> null
+    ProgressionTier.Apprentice -> 0
+    ProgressionTier.Specialist -> (code - 4) / 2
+    ProgressionTier.Master -> code - 10
+    ProgressionTier.Paragon, ProgressionTier.Ascendant -> code - 8
+}
+```
+
+- When a table maps string IDs, aliases, or uniform handlers (such as emblem keys or command
+  dispatchers), build an immutable `Map` once at init or `by lazy` instead of branching linearly
+  on every call.
+- For reusable, game-agnostic libraries that must not hard-code a specific game's tier vocabulary,
+  move tier definitions into validated data and typed hooks per
+  [awake-reusable-systems](../../awake-reusable-systems/SKILL.md).
