@@ -240,9 +240,13 @@ plan.frame("audio") { services ->
 ```
 
 If a capture runs warmup ticks before recorded frame `0`, wrap the `OfflineAudioMixer` in a thin
-`AudioPlayer` delegate that drops `playSound` calls until recording starts, suppresses regional
-town/field BGM when a trailer score replaces it, and leaves `dispose()` as a no-op until
-`OfflineAudioMixer.encodeWav()` finishes.
+`AudioPlayer` delegate (`AudioPlayer by backend`) that drops `playSound` / `playSound3D` calls
+until recording starts, ignores external `musicVolume` writes from game settings, suppresses
+regional town/field `playMusicStream` BGM when a trailer score replaces it, and leaves `stopMusic()`
+and `dispose()` as no-ops across multi-act cuts until `OfflineAudioMixer.encodeWav()` finishes.
+See [trailer-overlay-and-mastering.md](trailer-overlay-and-mastering.md) for the complete
+warmup-gated `AudioPlayer` delegate implementation, headless multi-act Gradle capture recipe, and
+declarative motion-graphics overlay manifest.
 
 ## 6. Fixing `ShotFramingMetrics` Warnings
 
