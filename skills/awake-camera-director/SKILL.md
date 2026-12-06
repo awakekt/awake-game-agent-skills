@@ -9,17 +9,20 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-28'
+  last-updated: '2026-12-06'
 ---
 
 # Awake: Camera Director & Trailer Capture
 
 Never direct a trailer by guessing raw world coordinates or exporting blind. Use Awake's closed
 vibe-directing loop — stage inspection, schema validation, annotated storyboard contact sheets with
-quantitative framing telemetry, and deterministic fixed-step video + WAV capture.
+quantitative framing telemetry, deterministic fixed-step video + WAV capture, and declarative
+overlay mastering.
 
 Full JSON/DSL blueprints and framing-warning fixes live in
-[script-and-lighting-recipes.md](references/script-and-lighting-recipes.md).
+[script-and-lighting-recipes.md](references/script-and-lighting-recipes.md); headless multi-act
+Gradle capture, declarative title/callout overlays, and loudness mastering live in
+[trailer-overlay-and-mastering.md](references/trailer-overlay-and-mastering.md).
 
 ## 1. Follow the Closed Directing Loop
 
@@ -31,14 +34,19 @@ Full JSON/DSL blueprints and framing-warning fixes live in
    subjects, shot sizes, and angle presets.
 3. **Validate on CPU before touching a GPU.** Run `awake director validate <file> --scene <scene>`
    (or MCP `validate_director`) to catch missing rails, cameras, subjects, audio clips, takes, or
-   invalid lens ranges.
+   invalid lens ranges. When the standalone `awake` CLI is not on `PATH`, run a unit test that
+   builds every `DirectorScript` and passes `DirectorRuntimeOverride` into `VulkanEngine` headless
+   capture (see [trailer-overlay-and-mastering.md](references/trailer-overlay-and-mastering.md)).
 4. **Preview and fix warnings on a storyboard contact sheet.** Run
    `awake storyboard <scene> --director <file> --guides --json` (or MCP `preview_storyboard` /
-   `preview_shot`). Inspect both the rendered PNG (Rule-of-Thirds grid, action-safe box, projected
-   subject bounds, header badges) and `ShotFramingMetrics`. Eliminate occlusion, clipping, ground
-   clearance, and exposure warnings before full capture.
-5. **Capture deterministically.** Run `awake capture` (or MCP `capture_trailer`) at fixed step
-   (`1f / fps`) with `OfflineAudioMixer` producing frame-locked video and 48 kHz stereo audio.
+   `preview_shot`), or emit annotated midpoint tiles with `FramingAnalyzer` in a headless capture
+   harness. Inspect both the rendered PNG (Rule-of-Thirds grid, action-safe box, projected subject
+   bounds, header badges) and `ShotFramingMetrics`. Eliminate occlusion, clipping, ground clearance,
+   and exposure warnings before final capture.
+5. **Capture deterministically and master overlays.** Run `awake capture` (or MCP `capture_trailer`
+   / headless `VulkanEngine` multi-act harness) at fixed step (`1f / fps`) with `OfflineAudioMixer`
+   producing frame-locked video and 48 kHz stereo audio. Composite title cards, class/ability
+   callouts, and progression-tree end cards via [compose_trailer.py](scripts/compose_trailer.py).
 
 ## 2. Frame by Intent and Optics
 
@@ -92,12 +100,17 @@ A static flat-lit camera move looks like a debug viewer. Layer `lightingTrack`, 
   - **Separate BGM from SFX cleanly.** Mute or suppress regional/town BGM when scoring a trailer
     with `MusicTrackSpec` / `TrailerReel.music` while keeping gameplay SFX at full level, and use
     `duckMusicGain` (or gentle sidechain ducking) so impacts cut cleanly through the music bed.
-  - **Gate warmup audio before frame 0.** When a capture runs warmup ticks before recording, drop or
-    suppress warmup cues until recorded frame `0` and step `OfflineAudioMixer.advance` in exact
-    lockstep with the recorded frames so setup teleports/equips never bleed into the opening frame.
-- **Verify source audio quality.** Pair with
+  - **Gate warmup audio and isolate music across multi-act captures.** When a capture runs warmup
+    ticks before recorded frame `0` or spans multiple scenes, wrap `OfflineAudioMixer` in an
+    `AudioPlayer` delegate (`AudioPlayer by backend`) that drops `playSound` / `playSound3D` until
+    recording begins, ignores external `musicVolume` overwrites from game settings, suppresses
+    regional `playMusicStream` BGM, and keeps `stopMusic()` / `dispose()` as no-ops until final
+    `encodeWav()`. Step `OfflineAudioMixer.advance` in exact lockstep with recorded frames (including
+    any trailing outro card frames while fading music to `0f`).
+- **Verify and master audio loudness.** Pair with
   [awake-audio-verification](../awake-audio-verification/SKILL.md) to validate `.wav`/`.ogg`
-  loudness, loop seams, and zero clipping before mixing.
+  loudness, loop seams, and zero clipping before mixing, and master final `.mp4` audio to
+  `-14 LUFS` / `<= -1.0 dBFS` true peak (`loudnorm` + `ebur128` verification).
 
 ## 4. Combine Live Gameplay Replay and Scripted Action
 
@@ -143,19 +156,28 @@ Choose the preset matching the target channel:
   on dedicated gameplay-UI beats.
 - Output format is inferred from `--output` (`.mp4`, `.webm`, `.gif`, or a directory for
   `png-sequence` + `audio.wav`). Use `--keep-frames` only when inspecting individual frames.
+- **Layer declarative motion-graphics overlays cleanly.** `:awake:director` captures raw 3D Vulkan
+  frames and optional in-game HUD (`hudVisible`); keep trailer title cards, class/hero emblem badges,
+  synced lower-third ability icon callouts, cinematic letterbox bars, and animated progression-tree
+  end cards in a declarative `*.overlays.json` manifest composited with
+  [compose_trailer.py](scripts/compose_trailer.py) (validate paths first with `--validate-only`, then
+  export MP4 + 12-frame key-frame QA sheet + compact preview GIF). See
+  [trailer-overlay-and-mastering.md](references/trailer-overlay-and-mastering.md) for the schema and
+  5-act class/ability reveal blueprint.
 - For PR motion proof clips under 1 MB, also follow
   [awake-gif-evidence](../awake-gif-evidence/SKILL.md).
 
 ## Verification Checklist
 
-- [ ] Inspected the target scene with `awake stage` / `inspect_stage` so every referenced subject,
-      rail, camera, marker, take, and audio path exists.
-- [ ] Passed `awake director validate` / `validate_director` with 0 errors and reviewed all warnings.
-- [ ] Reviewed an annotated `awake storyboard --guides` / `preview_storyboard` contact sheet and
-      resolved unintended occlusion, clipping, dark/blown-out luminance, or ground-clearance issues.
-- [ ] Confirmed `awake capture` produced moving frames and non-silent synced audio (`audioPeakAmplitude > 0`
-      when soundtrack/SFX are authored) routed from real in-game audio systems (`SceneHostServices.audio`),
-      not hand-placed post-process SFX.
-- [ ] Inspected zoomed key frames on transparent, water, particle, and HUD beats (catching hard
-      additive texture borders, flipped particle UVs, depth-pass leaks, or overlay text overlap)
-      before sharing the final render.
+- [ ] Inspected the target scene with `awake stage` / `inspect_stage` (or verified scene markers/coords)
+      so every referenced subject, rail, camera, marker, take, and audio path exists.
+- [ ] Passed `awake director validate` / `validate_director` (or unit-tested `DirectorScript` builders
+      and `compose_trailer.py --validate-only`) with 0 errors and reviewed all warnings.
+- [ ] Reviewed an annotated `awake storyboard --guides` / `FramingAnalyzer` contact sheet and resolved
+      unintended occlusion, clipping, dark/blown-out luminance, or ground-clearance issues (`0` warnings).
+- [ ] Confirmed capture produced moving frames and non-silent synced audio (`audioPeakAmplitude > 0`
+      when soundtrack/SFX are authored) routed from real in-game audio systems (`SceneHostServices.audio`)
+      with warmup gating, mastered cleanly to `-14 LUFS` and true peak `<= -1.0 dBFS` (`ebur128`).
+- [ ] Inspected the composited 12-frame key-frame QA sheet (and zoomed key frames on transparent,
+      water, particle, HUD, and overlay beats) to confirm zero text overlap, crisp contrast, and clean
+      VFX edges before sharing the final render.
