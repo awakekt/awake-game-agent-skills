@@ -76,9 +76,11 @@ custom domain methods — never hand-roll a duplicate `MutableStateFlow` + `Chan
 Flow and coroutines are allowed outside the frame loop; a retained Compose tree does not collect
 them. During a frame it reads the current state snapshot and dispatches intents through explicit
 callbacks. The session owner drains effects synchronously once per frame via `drainEffects(action)`
-or `ContextualEffectDrainer` (which also provides `bindProjected`, `bindWhenChanged`, `onRevision`
-with `StateFingerprint` / `RevisionGate`, and `drainWorldEvents` with `WorldEventBus` /
-`FrameEventRouter`):
+or `ContextualEffectDrainer` (which also provides `bindProjected` with optional `fingerprint`,
+`bindWhenChanged`, `onRevision` with `StateFingerprint` / `RevisionGate`, `collect(scope, flow)`
+for thread-safe async `Flow` buffering onto the frame thread, and `drainWorldEvents` with
+`WorldEventBus` / `FrameEventRouter`). Pure-UI screens without an ECS bridge can drain a local
+store declaratively with `DrainEffects(store) { ... }` (`:awake:compose:state`):
 
 ```kotlin
 // Single store — zero-allocation per-frame drain (prefer over drainEffects().forEach { ... }):

@@ -10,8 +10,8 @@ you add declarative Compose UI (overlays, panels, editors, or play screens) over
 |---|---|
 | `ViewModel` scoped to a screen / route | `SceneBridge` paired with `ui(bridge = { ... }) { model -> ... }` or `SceneBridgeHandle<T>`, plus `SceneSession.container` (`di { ... }`) |
 | `viewModelScope` | `session.coroutineScope.childStoreScope()` (cancelled automatically when the bridge or scene closes) |
-| `StateFlow` UI state collected in Compose | `ReducerStore`, `ProjectedStore`, or `MutableStateFlow` exposed on the bridge and read with `collectAsState()` |
-| Repository / UseCase calls from intents | `beforeAdvance` drains queued `Effect`s into ECS request components (0-frame lag); async work uses `ioDispatcher` |
+| `StateFlow` UI state collected in Compose | `ReducerStore`, `ProjectedStore`, or `MutableStateFlow` exposed on the bridge and read with `collectAsState()` / `derivedStateOf`; pure-UI screens drain one-shot effects with `DrainEffects(store) { ... }` |
+| Repository / UseCase calls from intents | `beforeAdvance` drains queued `Effect`s into ECS request components (0-frame lag); async `Flow` streams buffer safely onto the frame thread via `drainer.collect(scope, flow) { ctx, v -> ... }`; async I/O uses `ioDispatcher` |
 | Domain stream mapped to UI state | `afterAdvance` projects fresh ECS state via `bindProjected` / `bindWhenChanged` (`StateFingerprint` / `RevisionGate`) and drains `WorldEventBus` (`drainWorldEvents`) right before Compose builds the frame |
 
 - **No AndroidX `ViewModel`, no `Dispatchers.Main` frame hops, no `World` UI registries**: new
@@ -238,7 +238,7 @@ class StorageOverlayModel(parentScope: CoroutineScope) : SceneBridge {
             closeWithDrainer = true,
             isVisible = { world -> isStorageOpen(world) },
             fingerprint = { world ->
-                StateFingerprint.of(isStorageOpen(world), storageRevision(world), playerGold(world))
+                add(storageRevision(world)).add(playerGold(world))
             },
             project = { world -> StorageSnapshot(playerGold(world), storageSlotCount(world)) },
             onAction = { world, action ->

@@ -14,6 +14,13 @@ Use `DisposableEffect` and `SideEffect` for deterministic, frame-ordered work:
   callback **before** entering the next key's effect block (and when the node leaves the tree).
 - **`SideEffect { ... }`**: runs synchronously after composition succeeds. Use it to mirror
   committed UI state to an external non-Compose host object, never to launch background work.
+- **`derivedStateOf { ... }`** (`:awake:compose:runtime`): lazily computes and caches derived UI
+  values from read-tracked `State` (including `mutableStateOf` and `collectAsState`), recomputing
+  only when an upstream read changes and skipping outer recomposition when the derived result is
+  unchanged. Pair with `remember { derivedStateOf { ... } }`.
+- **`DrainEffects(source) { ... }`** (`:awake:compose:state`): synchronously drains one-shot
+  effects on pure-UI screens (login, menus, modals without an ECS `SceneBridge`) while watching
+  `EffectSource.hasPendingEffects` so effect-only dispatches still wake `skipUnchangedComposition`.
 - **`LaunchedEffect` remains intentionally unsupported**: start asynchronous work outside
   composition on `SceneSession.coroutineScope` or `ioDispatcher` and feed results back through a
   store or state holder.
@@ -68,13 +75,16 @@ and never by storing window lambdas or visibility flags in ECS components:
 - **`rememberOverlayWindowStack()`** creates a snapshot-backed `OverlayWindowStack` supporting
   `open`, `close`, `toggle`, `setOpen`, `bringToFront`, `closeFront`, `dock`, `undock`,
   `setCloseHandler`, `visibleOrder`, and `frontWindowId`.
-- **`OverlayWindowHost(stack, modifier) { ... }`** declares each window with
-  `window(id, visible, modifier, onClose) { ... }`, automatically renders windows in front-to-back
-  stack order, wraps each window in `Modifier.bringToFrontOnPress(stack, id)`, and invokes the
-  front window's `onClose` when `stack.closeFront()` runs (for example on `Escape`).
-- **`stack.dock(primaryId, companionId)`** opens or brings a companion window (such as a bag panel
-  beside a vendor or storage panel) together with its primary window without duplicating
-  coordination logic in every bridge.
+- **`OverlayWindowHost(stack, modifier, closeOnEscape = true, modalScrim = null) { ... }`**
+  declares each window with `window(id, visible, modifier, modal, dismissOnOutsideClick,
+  dismissOnEscape, onClose) { ... }`, automatically renders floating windows in back-to-front stack
+  order, wraps each window in `Modifier.bringToFrontOnPress(stack, id)`, closes the front-most
+  closable window on `Escape` when `closeOnEscape = true`, and mounts `modal = true` windows inside
+  a `LayerKind.Dialog` modal layer that traps focus, blocks clicks behind it, sets
+  `InputOwnership.isModalOpen`, and intercepts `Escape` before floating windows.
+- **`stack.dock(childId, hostId)`** keeps a companion window (such as a bag panel beside a vendor
+  or storage panel) strictly above its host and skips the docked child during `closeFront()` so
+  Escape closes the host cleanly.
 
 ```kotlin
 context(_: Composer)
@@ -84,8 +94,8 @@ fun PlayOverlay(model: PlayOverlayModel) {
     val storage by model.storage.collectAsState()
 
     DisposableEffect(stack) {
-        stack.dock(primaryId = "storage", companionId = "bag")
-        onDispose { stack.undock(primaryId = "storage", companionId = "bag") }
+        stack.dock(childId = "bag", hostId = "storage")
+        onDispose { stack.undock(childId = "bag", hostId = "storage") }
     }
 
     OverlayWindowHost(stack = stack, modifier = Modifier.fillMaxSize()) {
