@@ -122,7 +122,8 @@ world-anchored and editor-authored UI on the canvas, screen-space UI driven by s
    tooltips, chat logs, party/trade/guild views, taskbar shortcuts, and outgoing UI request lists
    into one mutable component on the player entity couples every window to every gameplay system.
 2. **Never put Compose UI, Compose state, or window/HUD registries inside an ECS `System`.**
-   - Do **not** import `com.awakekt.awake.compose.*` inside any ECS `System` class or file.
+   - Do **not** import `com.awakekt.awake.compose.*` or reference `OverlayWindowStack`, `OverlayWindowHost`, `ProjectedStore`, or `ReducerStore` inside any ECS `System` class or file.
+   - Do **not** emit UI-specific events (such as toast or window commands) from an ECS `System`; emit pure simulation/domain events via `WorldEventBus` and let `SceneBridge` translate them into UI state or overlays.
    - Do **not** use singleton ECS components on `World` as a Compose lambda registry (`world.registerWindow { ... }`) or write one `WindowSystem : System, AutoCloseable` per HUD panel (it leaks `AutoCloseable` stores, runs redundant per-frame `localPlayer()` lookups, and drags UI into `SceneSchedule`).
    - Do **not** write 500+ line imperative `WindowSystem : System` classes mixing hit-testing, business rules, and direct `CanvasElement` mutation inside `update(world, delta)`.
 3. **Split each HUD feature into three focused parts**:

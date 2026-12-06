@@ -26,10 +26,12 @@ then inspect the actual scene runtime API in `awake/scene/runtime` before writin
 - A scene session owns one `World`, scene document load/switch, its `SceneSchedule`, its
   scene-scoped `SceneSession.container` (configured via `di(module)` / `di { session -> ... }` on
   `SceneAppDsl` and auto-disposed on teardown), and scene asset/extension access.
-- Emit discrete ECS-to-UI notifications from systems through `WorldEventBus` (`world.emitEvent`)
-  backed by a bounded `FrameEventQueue`, and drain them at the session boundary via
-  `drainWorldEvents` on `ContextualEffectDrainer` with a `FrameEventRouter` instead of accumulating
-  unbounded `MutableList` queues on gameplay components or importing Compose into systems.
+- Emit pure simulation/domain events (never UI commands, window IDs, toast structs, or Compose
+  state) from ECS systems through `WorldEventBus` (`world.emitEvent`) backed by a bounded
+  `FrameEventQueue`. Observe them outside ECS at the `SceneBridge` boundary via `drainWorldEvents`
+  on `ContextualEffectDrainer` with a `FrameEventRouter`—never import Compose, `OverlayWindowStack`,
+  or UI stores into an ECS `System`, and never accumulate unbounded `MutableList` queues on gameplay
+  components.
 - The application root installs the session. A scene is not an application host and must not
   create a second frame loop or `ComposeHost`.
 - Entities remain ECS data. Compose renders application UI around a supplied session or `World`;

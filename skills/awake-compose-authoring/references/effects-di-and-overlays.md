@@ -62,8 +62,8 @@ design-system recipes free of container lookups—pass explicit state and callba
 ## 3. Layered overlay windows (`:awake:compose:game`)
 
 Use `OverlayWindowStack` and `OverlayWindowHost` for overlapping HUD windows (inventory, bank,
-vendor, character sheet, settings, crafting) instead of storing window lambdas or visibility flags
-in ECS components:
+vendor, character sheet, settings, crafting) strictly in Compose UI—never inside an ECS `System`,
+and never by storing window lambdas or visibility flags in ECS components:
 
 - **`rememberOverlayWindowStack()`** creates a snapshot-backed `OverlayWindowStack` supporting
   `open`, `close`, `toggle`, `setOpen`, `bringToFront`, `closeFront`, `dock`, `undock`,
