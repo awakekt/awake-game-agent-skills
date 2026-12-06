@@ -8,16 +8,16 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-25'
-  keywords: Awake Compose, Composer, CompositionLocal, CompositionLocalProvider, slot API, state hoisting, remember, editor UI, SubcomposeLayout, zIndex, drawWithCache, nestedScroll, nested compose, canvas element, SceneCanvas, canvasContent
+  last-updated: '2026-12-06'
+  keywords: Awake Compose, Composer, CompositionLocal, CompositionLocalProvider, DisposableEffect, SideEffect, derivedStateOf, DrainEffects, ProvideChildContainer, rememberScoped, OverlayWindowStack, OverlayWindowHost, slot API, state hoisting, remember, editor UI, SubcomposeLayout, zIndex, drawWithCache, nestedScroll, nested compose, canvas element, SceneCanvas, canvasContent
 ---
 
 # Awake Compose Authoring
 
 Awake Compose is a retained, frame-driven UI engine with a Compose-shaped API. It is not AndroidX
-Compose: it has no compiler plugin, snapshot isolation, `@Composable`,
-`rememberSaveable`, `ViewModel`, `LaunchedEffect`, or `DisposableEffect`. Do not copy an upstream
-Compose snippet without translating its lifetime and state assumptions.
+Compose: it has no compiler plugin, snapshot isolation, `@Composable`, `rememberSaveable`,
+`ViewModel`, or coroutine `LaunchedEffect`. Synchronous `DisposableEffect` and `SideEffect` are built
+in for deterministic cleanup and post-pass work. Do not copy upstream coroutine effects verbatim.
 
 Read [the Compose engine README](https://github.com/awakekt/awake/blob/main/awake/compose/README.md) and [the detailed design specs](https://github.com/awakekt/awake/blob/main/docs/reference/compose-engine/README.md) before authoring.
 Then read the focused references below when their decision is involved:
@@ -29,6 +29,7 @@ Then read the focused references below when their decision is involved:
 | Repeated, subcomposed, or lazy content | [`08-lazy-lists.md`](https://github.com/awakekt/awake/blob/main/docs/reference/compose-engine/08-lazy-lists.md) and `SubcomposeLayout` / `BoxWithConstraints` |
 | Gestures, multi-touch, or nested scroll | `Modifier.transformable`, `Modifier.nestedScroll`, [`12-gestures.md`](https://github.com/awakekt/awake/blob/main/docs/reference/compose-engine/12-gestures.md) |
 | Custom caching or sibling layer ordering | `Modifier.drawWithCache`, `Modifier.zIndex`, [`10-graphics-layer.md`](https://github.com/awakekt/awake/blob/main/docs/reference/compose-engine/10-graphics-layer.md) |
+| Synchronous effects (`DisposableEffect`/`SideEffect`), scoped Compose DI, or overlapping overlay windows | [`references/effects-di-and-overlays.md`](references/effects-di-and-overlays.md) |
 | Keep steady-state UI zero-allocation and safe when a host skips unchanged frames | [`references/frame-skipping.md`](references/frame-skipping.md) |
 | Decide whether a gap belongs to a component, its parent, or a distinct layout relationship | [`references/structural-spacing.md`](references/structural-spacing.md) |
 | Choose fixed versus adaptive size, Row/Column vs FlowRow/FlowColumn vs FlexBox, preview frames, Spacer, arrangement, or alignment | [`awake-ui-layout-guidance`](../awake-ui-layout-guidance/SKILL.md) |
@@ -96,11 +97,11 @@ an `InteractionSource`, or in a caller-owned object as the relevant API requires
 
 ## Dependency delivery: explicit boundary, scoped UI access
 
-Construct services, sessions, providers, and renderer-aware resources explicitly at the application
-boundary. Do not let a panel discover them through a global service container.
-
-Use `CompositionLocalProvider` when an explicit dependency is needed by multiple descendants and
-threading it through intermediate layout functions would only be prop drilling:
+Construct services, sessions, and providers at the app or scene boundary (`SceneSession.container`
+is provided automatically to scene UI via `ProvideContainer`). For subtree-scoped bindings or
+auto-closed screen controllers, use `ProvideChildContainer` and `rememberScoped` (`:awake:compose:di`);
+see [`references/effects-di-and-overlays.md`](references/effects-di-and-overlays.md). For deep
+ambient UI values, use `CompositionLocalProvider`:
 
 ```kotlin
 context(_: Composer)
@@ -114,10 +115,8 @@ fun EditorContent(session: EditorSession, providers: EditorProviders) {
 }
 ```
 
-Use regular parameters when a dependency is local to one component or is part of that component's
-public behaviour. A composition local is UI-scoped access, not ownership: construction, disposal,
-tests, and non-UI contracts remain explicit. Do not use locals for transient paint state such as
-alpha or transforms; those are node/modifier concerns.
+Pass explicit parameters to reusable leaf controls. A local or container is UI-scoped access, not
+implicit global state; never use locals for transient paint state (alpha, transforms).
 
 ## State and slots
 

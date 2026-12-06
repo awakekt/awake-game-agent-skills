@@ -12,7 +12,6 @@ ProtoBuf
 ByteReadPacket
 ViewModel
 LaunchedEffect
-DisposableEffect
 GPUBuffer
 GPUCanvasContext
 GPUTexture

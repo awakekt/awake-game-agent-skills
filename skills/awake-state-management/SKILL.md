@@ -8,8 +8,8 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-23'
-  keywords: Awake state, MVI, Store, Contract, Intent, Effect, EffectSource, EffectDrainer, ContextualEffectDrainer, SceneBridge, SceneBridgeHandle, drainEffects, StateFlow, reducer, effect draining, editor state, overlay state, ViewModel, window state
+  last-updated: '2026-12-06'
+  keywords: Awake state, MVI, Store, Contract, Intent, Effect, EffectSource, EffectDrainer, ContextualEffectDrainer, ProjectedStore, RevisionGate, StateFingerprint, FrameEventQueue, FrameEventRouter, WorldEventBus, OverlayWindowStack, OverlayWindowHost, SceneBridge, SceneBridgeHandle, drainEffects, StateFlow, reducer, effect draining, editor state, overlay state, ViewModel, window state
 ---
 
 # Awake State Management
@@ -70,13 +70,17 @@ Effect when work must leave the reducer. Reducers do not write files, mutate the
 assets, call the renderer, or start an uncontrolled coroutine.
 
 `StateFlow` plus a buffered `Channel<Effect>` is provided out of the box by `:awake:core:state`
-(`reducerStore` / `DefaultReducerStore` for pure reducers, `MutableEffectStore` for custom domain
-methods — never hand-roll a duplicate `MutableStateFlow` + `Channel<Effect>` store). Flow and
-coroutines are allowed outside the frame loop; a retained Compose tree does not collect them.
-During a frame it reads the current state snapshot and dispatches intents through explicit
-callbacks. The application/session owner drains effects synchronously once per frame using the
-zero-allocation callback overload `drainEffects(action)` (or `EffectDrainer` across multiple
-`EffectSource` stores so idle frames allocate nothing):
+(`reducerStore` / `DefaultReducerStore` for custom reducers, `projectedStore` / `ProjectedStore`
+for ECS-projected surfaces without wrapper Contract boilerplate, and `MutableEffectStore` for
+custom domain methods — never hand-roll a duplicate `MutableStateFlow` + `Channel<Effect>` store).
+Flow and coroutines are allowed outside the frame loop; a retained Compose tree does not collect
+them. During a frame it reads the current state snapshot and dispatches intents through explicit
+callbacks. The session owner drains effects synchronously once per frame via `drainEffects(action)`
+or `ContextualEffectDrainer` (which also provides `bindProjected` with optional `fingerprint`,
+`bindWhenChanged`, `onRevision` with `StateFingerprint` / `RevisionGate`, `collect(scope, flow)`
+for thread-safe async `Flow` buffering onto the frame thread, and `drainWorldEvents` with
+`WorldEventBus` / `FrameEventRouter`). Pure-UI screens without an ECS bridge can drain a local
+store declaratively with `DrainEffects(store) { ... }` (`:awake:compose:state`):
 
 ```kotlin
 // Single store — zero-allocation per-frame drain (prefer over drainEffects().forEach { ... }):
@@ -120,7 +124,8 @@ world-anchored and editor-authored UI on the canvas, screen-space UI driven by s
    tooltips, chat logs, party/trade/guild views, taskbar shortcuts, and outgoing UI request lists
    into one mutable component on the player entity couples every window to every gameplay system.
 2. **Never put Compose UI, Compose state, or window/HUD registries inside an ECS `System`.**
-   - Do **not** import `com.awakekt.awake.compose.*` inside any ECS `System` class or file.
+   - Do **not** import `com.awakekt.awake.compose.*` or reference `OverlayWindowStack`, `OverlayWindowHost`, `ProjectedStore`, or `ReducerStore` inside any ECS `System` class or file.
+   - Do **not** emit UI-specific events (such as toast or window commands) from an ECS `System`; emit pure simulation/domain events via `WorldEventBus` and let `SceneBridge` translate them into UI state or overlays.
    - Do **not** use singleton ECS components on `World` as a Compose lambda registry (`world.registerWindow { ... }`) or write one `WindowSystem : System, AutoCloseable` per HUD panel (it leaks `AutoCloseable` stores, runs redundant per-frame `localPlayer()` lookups, and drags UI into `SceneSchedule`).
    - Do **not** write 500+ line imperative `WindowSystem : System` classes mixing hit-testing, business rules, and direct `CanvasElement` mutation inside `update(world, delta)`.
 3. **Split each HUD feature into three focused parts**:
@@ -130,17 +135,22 @@ world-anchored and editor-authored UI on the canvas, screen-space UI driven by s
      or renderer setup.
    - **Pure View / Presenter**: Reads `State` to render Compose widgets or update `CanvasElement`
      properties, and maps pointer/keyboard input into `store.dispatch(Intent)`. Zero domain or
-     network mutation inside the view. For canvas views, refer to parts through typed handles
+     network mutation inside the view. For overlapping HUD windows, use `OverlayWindowStack` and
+     `OverlayWindowHost` (`:awake:compose:game`) for z-order, click-to-front, companion docking,
+     and front-first close handling. For canvas views, refer to parts through typed handles
      declared once and resolved once, never string ids: see `awake-canvas-binding`.
    - **Session-level `SceneBridge` + `ContextualEffectDrainer<C>` (scene-scoped ViewModel)**: Mounted
      declaratively at the Compose host boundary via `ui(bridge = { ... }) { model -> ... }` or
      `val handle = bridge { ... }; ui(handle) { model -> ... }` — **not** as an ECS `System`.
-     `beforeAdvance` calls `drainer.drainEffects(ctx)` so UI clicks reach simulation on the same
-     frame; `afterAdvance` calls `drainer.sync(ctx)` so Compose renders fresh ECS state; `close()`
-     disposes every owned store automatically (`closeWithDrainer = true`). Read loaded tables/assets
-     from `LoadedProject.content` instead of wrapping UI in `SceneFeature.plan`. Name bridges and
-     screens after their actual domain or overlay (for example *PlayOverlayModel* or *EmotePanel*),
-     avoiding vague `Game*` or `Hud*` boilerplate prefixes.
+     Prefer `ProjectedStore` + `drainer.bindProjected(...)` with `StateFingerprint` / `RevisionGate`
+     so unchanged frames do zero snapshot work, and `WorldEventBus` (`world.emitEvent`) +
+     `drainer.drainWorldEvents` + `FrameEventRouter` instead of hand-rolled `pending*` lists on ECS
+     components. `beforeAdvance` calls `drainer.drainEffects(ctx)` so UI clicks reach simulation on
+     the same frame; `afterAdvance` calls `drainer.sync(ctx)` so Compose renders fresh ECS state;
+     `close()` disposes every owned store automatically (`closeWithDrainer = true`). Read loaded
+     tables/assets from `LoadedProject.content` instead of wrapping UI in `SceneFeature.plan`. Name
+     bridges and screens after their actual domain or overlay (for example *PlayOverlayModel* or
+     *EmotePanel*), avoiding vague `Game*` or `Hud*` boilerplate prefixes.
 
 ```kotlin
 object TaskbarContract {
