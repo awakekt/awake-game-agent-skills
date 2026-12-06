@@ -8,7 +8,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-12-07'
+  last-updated: '2026-12-06'
   keywords: Awake Compose, Composer, CompositionLocal, CompositionLocalProvider, DisposableEffect, SideEffect, derivedStateOf, DrainEffects, ProvideChildContainer, rememberScoped, OverlayWindowStack, OverlayWindowHost, slot API, state hoisting, remember, editor UI, SubcomposeLayout, zIndex, drawWithCache, nestedScroll, nested compose, canvas element, SceneCanvas, canvasContent
 ---
 

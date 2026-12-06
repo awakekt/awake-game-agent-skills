@@ -8,7 +8,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-12-07'
+  last-updated: '2026-12-06'
   keywords: Awake state, MVI, Store, Contract, Intent, Effect, EffectSource, EffectDrainer, ContextualEffectDrainer, ProjectedStore, RevisionGate, StateFingerprint, FrameEventQueue, FrameEventRouter, WorldEventBus, OverlayWindowStack, OverlayWindowHost, SceneBridge, SceneBridgeHandle, drainEffects, StateFlow, reducer, effect draining, editor state, overlay state, ViewModel, window state
 ---
 

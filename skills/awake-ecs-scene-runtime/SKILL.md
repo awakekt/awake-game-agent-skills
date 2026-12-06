@@ -7,7 +7,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-12-07'
+  last-updated: '2026-12-06'
   keywords: Awake, ECS, World, Entity, SceneDocument, SceneSession, SceneSchedule, WorldEventBus, TransformSystem, RenderSystem3D, StaticColliderStreamSystem
 ---
 
