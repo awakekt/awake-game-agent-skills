@@ -8,11 +8,11 @@ you add declarative Compose UI (overlays, panels, editors, or play screens) over
 
 | Android / generic Compose | Awake scene runtime |
 |---|---|
-| `ViewModel` scoped to a screen / route | `SceneBridge` paired with `ui(bridge = { ... }) { model -> ... }` or `SceneBridgeHandle<T>` |
+| `ViewModel` scoped to a screen / route | `SceneBridge` paired with `ui(bridge = { ... }) { model -> ... }` or `SceneBridgeHandle<T>`, plus `SceneSession.container` (`di { ... }`) |
 | `viewModelScope` | `session.coroutineScope.childStoreScope()` (cancelled automatically when the bridge or scene closes) |
-| `StateFlow` UI state collected in Compose | `ReducerStore` / `MutableStateFlow` exposed on the bridge and read with `collectAsState()` |
+| `StateFlow` UI state collected in Compose | `ReducerStore`, `ProjectedStore`, or `MutableStateFlow` exposed on the bridge and read with `collectAsState()` |
 | Repository / UseCase calls from intents | `beforeAdvance` drains queued `Effect`s into ECS request components (0-frame lag); async work uses `ioDispatcher` |
-| Domain stream mapped to UI state | `afterAdvance` projects fresh ECS state into stores right before Compose builds the frame |
+| Domain stream mapped to UI state | `afterAdvance` projects fresh ECS state via `bindProjected` / `bindWhenChanged` (`StateFingerprint` / `RevisionGate`) and drains `WorldEventBus` (`drainWorldEvents`) right before Compose builds the frame |
 
 - **No AndroidX `ViewModel`, no `Dispatchers.Main` frame hops, no `World` UI registries**: new
   declarative scenes pass the bridge instance straight into Compose (`ui(bridge = { ... }) { model -> ... }`)
@@ -186,5 +186,89 @@ scene("play") {
     runProject(project)
     val model = bridge { SceneUiModel(project.content[Emotes].orEmpty(), session.coroutineScope) }
     ui(model) { active -> SceneOverlay(active) }
+}
+```
+
+## Zero-boilerplate projected windows, revision gating, and typed world events (Awake 0.89+)
+
+For windows whose UI state is a pure projection of ECS data plus discrete user actions (storage,
+trade, vendor, character sheet, status), avoid writing bespoke `*Contract`/`*State`/`*Intent`
+wrappers and hand-rolled `pending*` lists on ECS components. Combine four Core primitives:
+
+1. **`ProjectedStore<S, A>` (`projectedStore`, `syncIfChanged`, `dispatchAction`)**: exposes
+   `ProjectedState<S>(visible, snapshot)` (with `isShown`) and drains user actions `A` as one-shot
+   effects.
+2. **`StateFingerprint` + `RevisionGate` + `drainer.bindProjected` / `drainer.bindWhenChanged` /
+   `drainer.onRevision`**: skips snapshot allocation completely when no input key changed.
+3. **`WorldEventBus` (`world.emitEvent(event)`) + `FrameEventQueue` + `FrameEventRouter` +
+   `drainer.drainWorldEvents`**: replaces mutable `pending*` lists on ECS components with a
+   bounded, typed ring buffer drained once per frame.
+4. **`OverlayWindowStack` + `OverlayWindowHost` (`:awake:compose:game`)**: manages z-order,
+   click-to-front, companion docking (`stack.dock`), and front-first closing declaratively.
+
+```kotlin
+// 1. ECS system emits typed events into the World's bounded WorldEventBus (zero UI imports):
+data class StorageOpenedEvent(val storageId: Int)
+class StorageInteractionSystem : System {
+    override fun update(world: World, delta: Float) {
+        if (openedThisFrame(world)) world.emitEvent(StorageOpenedEvent(storageId = 1))
+    }
+}
+
+// 2. SceneBridge binds a ProjectedStore with StateFingerprint gating and routes world events:
+data class StorageSnapshot(val gold: Long, val slotCount: Int)
+sealed interface StorageAction {
+    data object Close : StorageAction
+    data class Deposit(val slot: Int) : StorageAction
+}
+
+class StorageOverlayModel(parentScope: CoroutineScope) : SceneBridge {
+    private val drainer = ContextualEffectDrainer<World>()
+    val storage: ProjectedStore<StorageSnapshot, StorageAction> =
+        projectedStore(scope = parentScope.childStoreScope())
+
+    init {
+        val router = FrameEventRouter<World>().apply {
+            on<StorageOpenedEvent> { _, _ -> /* trigger toast or companion dock */ }
+        }
+        drainer.drainWorldEvents(world = { it }, router = router)
+
+        drainer.bindProjected(
+            store = storage,
+            closeWithDrainer = true,
+            isVisible = { world -> isStorageOpen(world) },
+            fingerprint = { world ->
+                StateFingerprint.of(isStorageOpen(world), storageRevision(world), playerGold(world))
+            },
+            project = { world -> StorageSnapshot(playerGold(world), storageSlotCount(world)) },
+            onAction = { world, action ->
+                when (action) {
+                    StorageAction.Close -> closeStorage(world)
+                    is StorageAction.Deposit -> requestDeposit(world, action.slot)
+                }
+            },
+        )
+    }
+
+    override fun beforeAdvance(world: World, delta: Float) = drainer.drainEffects(world)
+    override fun afterAdvance(world: World, delta: Float) = drainer.sync(world)
+    override fun close() = drainer.close()
+}
+
+// 3. Compose renders windows declaratively inside OverlayWindowHost:
+context(_: Composer)
+fun StorageOverlay(model: StorageOverlayModel) {
+    val stack = rememberOverlayWindowStack()
+    val storage by model.storage.collectAsState()
+
+    OverlayWindowHost(stack = stack, modifier = Modifier.fillMaxSize()) {
+        window(
+            id = "storage",
+            visible = storage.isShown,
+            onClose = { model.storage.dispatchAction(StorageAction.Close) },
+        ) {
+            storage.snapshot?.let { StoragePanel(it, model.storage::dispatchAction) }
+        }
+    }
 }
 ```

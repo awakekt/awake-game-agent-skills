@@ -7,8 +7,8 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-28'
-  keywords: Awake, ECS, World, Entity, SceneDocument, SceneSession, SceneSchedule, TransformSystem, RenderSystem3D, StaticColliderStreamSystem
+  last-updated: '2026-12-07'
+  keywords: Awake, ECS, World, Entity, SceneDocument, SceneSession, SceneSchedule, WorldEventBus, TransformSystem, RenderSystem3D, StaticColliderStreamSystem
 ---
 
 # Awake ECS Scene Runtime
@@ -23,8 +23,13 @@ then inspect the actual scene runtime API in `awake/scene/runtime` before writin
 
 ## Ownership
 
-- A scene session owns one `World`, scene document load/switch, its `SceneSchedule`, and scene
-  asset/extension access.
+- A scene session owns one `World`, scene document load/switch, its `SceneSchedule`, its
+  scene-scoped `SceneSession.container` (configured via `di(module)` / `di { session -> ... }` on
+  `SceneAppDsl` and auto-disposed on teardown), and scene asset/extension access.
+- Emit discrete ECS-to-UI notifications from systems through `WorldEventBus` (`world.emitEvent`)
+  backed by a bounded `FrameEventQueue`, and drain them at the session boundary via
+  `drainWorldEvents` on `ContextualEffectDrainer` with a `FrameEventRouter` instead of accumulating
+  unbounded `MutableList` queues on gameplay components or importing Compose into systems.
 - The application root installs the session. A scene is not an application host and must not
   create a second frame loop or `ComposeHost`.
 - Entities remain ECS data. Compose renders application UI around a supplied session or `World`;

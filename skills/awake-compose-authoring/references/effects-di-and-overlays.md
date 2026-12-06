@@ -1,0 +1,108 @@
+# Synchronous Effects, Scoped Compose DI, and Layered Overlay Windows
+
+Reference for `awake-compose-authoring`. Use these Awake Core `0.89+` primitives instead of
+hand-rolled lifecycle observers, manual prop drilling for scene services, or `World`-hosted window
+registries.
+
+## 1. Synchronous effects (`:awake:compose:runtime`)
+
+Awake Compose runs synchronously on the frame thread with no coroutine runtime inside composition.
+Use `DisposableEffect` and `SideEffect` for deterministic, frame-ordered work:
+
+- **`DisposableEffect(key1) { onDispose { ... } }`** (1, 2, or 3 keys): runs its setup block on
+  first composition and whenever any key changes, and strictly executes the previous `onDispose`
+  callback **before** entering the next key's effect block (and when the node leaves the tree).
+- **`SideEffect { ... }`**: runs synchronously after composition succeeds. Use it to mirror
+  committed UI state to an external non-Compose host object, never to launch background work.
+- **`LaunchedEffect` remains intentionally unsupported**: start asynchronous work outside
+  composition on `SceneSession.coroutineScope` or `ioDispatcher` and feed results back through a
+  store or state holder.
+
+```kotlin
+context(_: Composer)
+fun CameraPreviewHost(previewId: String, registry: PreviewRegistry) {
+    DisposableEffect(previewId) {
+        val handle = registry.acquire(previewId)
+        onDispose { handle.close() }
+    }
+}
+```
+
+## 2. Scoped DI in Compose (`:awake:compose:di` and `SceneSession.container`)
+
+When a scene registers bindings through `di(module)` or `di { session -> ... }` on `SceneAppDsl`,
+`SceneAppSpec` and `SceneComposeAppModule` automatically wrap scene UI in
+`ProvideContainer(session.container)`. Descendants read `currentContainer` or create subtree scopes
+without global service locators:
+
+- **`ProvideChildContainer(module) { ... }`** / **`ProvideChildContainer(key) { ... }`**: creates a
+  child `Container` inheriting `LocalContainer`, provides it to the subtree, and closes it
+  automatically when `key` changes or the subtree leaves composition.
+- **`rememberScoped { ... }`** (and keyed `rememberScoped(key) { ... }`): resolves or builds a
+  scoped controller against `currentContainer` and automatically closes any `AutoCloseable` result
+  when forgotten.
+- **`rememberContainer(key) { ... }`**: creates a remembered child `Container` tied to the node's
+  lifecycle when you need the container handle directly.
+
+```kotlin
+context(_: Composer)
+fun CraftingScreen(stationId: String) {
+    ProvideChildContainer(key = stationId, configure = {
+        singleton { CraftingController(stationId, get()) }
+    }) {
+        val controller = rememberScoped(stationId) { get<CraftingController>() }
+        CraftingPanel(controller)
+    }
+}
+```
+
+Use Compose DI at screen, dialog, and overlay boundaries. Keep reusable leaf controls and
+design-system recipes free of container lookups—pass explicit state and callbacks to them.
+
+## 3. Layered overlay windows (`:awake:compose:game`)
+
+Use `OverlayWindowStack` and `OverlayWindowHost` for overlapping HUD windows (inventory, bank,
+vendor, character sheet, settings, crafting) instead of storing window lambdas or visibility flags
+in ECS components:
+
+- **`rememberOverlayWindowStack()`** creates a snapshot-backed `OverlayWindowStack` supporting
+  `open`, `close`, `toggle`, `setOpen`, `bringToFront`, `closeFront`, `dock`, `undock`,
+  `setCloseHandler`, `visibleOrder`, and `frontWindowId`.
+- **`OverlayWindowHost(stack, modifier) { ... }`** declares each window with
+  `window(id, visible, modifier, onClose) { ... }`, automatically renders windows in front-to-back
+  stack order, wraps each window in `Modifier.bringToFrontOnPress(stack, id)`, and invokes the
+  front window's `onClose` when `stack.closeFront()` runs (for example on `Escape`).
+- **`stack.dock(primaryId, companionId)`** opens or brings a companion window (such as a bag panel
+  beside a vendor or storage panel) together with its primary window without duplicating
+  coordination logic in every bridge.
+
+```kotlin
+context(_: Composer)
+fun PlayOverlay(model: PlayOverlayModel) {
+    val stack = rememberOverlayWindowStack()
+    val bag by model.bag.collectAsState()
+    val storage by model.storage.collectAsState()
+
+    DisposableEffect(stack) {
+        stack.dock(primaryId = "storage", companionId = "bag")
+        onDispose { stack.undock(primaryId = "storage", companionId = "bag") }
+    }
+
+    OverlayWindowHost(stack = stack, modifier = Modifier.fillMaxSize()) {
+        window(
+            id = "bag",
+            visible = bag.isShown,
+            onClose = { model.bag.dispatchAction(BagAction.Close) },
+        ) {
+            bag.snapshot?.let { BagWindow(it, model.bag::dispatchAction) }
+        }
+        window(
+            id = "storage",
+            visible = storage.isShown,
+            onClose = { model.storage.dispatchAction(StorageAction.Close) },
+        ) {
+            storage.snapshot?.let { StorageWindow(it, model.storage::dispatchAction) }
+        }
+    }
+}
+```

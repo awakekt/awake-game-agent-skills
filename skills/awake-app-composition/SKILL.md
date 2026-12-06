@@ -7,8 +7,8 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-25'
-  keywords: Awake, Platform, Bootstrap, AppSpec, AppModule, ComposeHost, SceneSession, lifecycle, MemoryPressure, DeviceProfile, ThermalState, FileCrashStorage, BrowserTransportOptions
+  last-updated: '2026-12-07'
+  keywords: Awake, Platform, Bootstrap, AppSpec, AppModule, ComposeHost, SceneSession, Container, ProvideContainer, ProvideChildContainer, WorldEventBus, lifecycle, MemoryPressure, DeviceProfile, ThermalState, FileCrashStorage, BrowserTransportOptions
 ---
 
 # Awake App Composition
@@ -27,7 +27,7 @@ before changing a cross-module boundary.
 | `engine:platform` | frame/lifecycle, graphics engine, window, input, app services, app contracts | Compose UI, scene documents, editor or game policy |
 | `engine:bootstrap` | the application root and reusable module composition | a second lifecycle host or feature scheduling policy |
 | optional Compose integration | one `ComposeHost`, root content, UI staging | ECS scheduling, document loading, renderer backend policy |
-| scene session | `World`, document load/switch, `SceneSchedule`, scene assets and extension registry | a second application host or `ComposeHost` |
+| scene session | `World`, document load/switch, `SceneSchedule`, `SceneSession.container`, scene assets and extension registry | a second application host or `ComposeHost` |
 
 `SceneAppLifecycleRuntime` is a compatibility bridge during the migration. Do not add new UI,
 editor-preview, service-container, or application-lifecycle responsibilities to it.
@@ -42,8 +42,13 @@ editor-preview, service-container, or application-lifecycle responsibilities to 
   entities are never composables.
 - `SceneSchedule` determines system order only. Keep each system with the capability components it
   implements, such as rendering, physics, controls, or gameplay.
-- Use the app-level service lookup supplied by Platform. Do not create a nested scene service
-  container.
+- Register app-wide services on Platform (including an optional app-level `Container` via
+  `service(Container::class, appContainer)`). Register scene-scoped bindings declaratively through
+  `di(module)` or `di { session -> ... }` on `SceneAppDsl`: `SceneSession.container` inherits the
+  app `Container`, disposes its own `AutoCloseable` services when the session closes, and is
+  automatically provided to scene Compose UI via `ProvideContainer`. For screen/overlay-local
+  Compose scopes, use `ProvideChildContainer` and `rememberScoped` (`:awake:compose:di`). Do not
+  hand-roll ad-hoc parallel service locators on `SceneAppLifecycleRuntime`.
 - Registered extension providers may carry private asset, environment, animation, terrain,
   placement, or generation configuration. Preserve unknown versioned payloads when a provider is
   unavailable; never silently discard them.
