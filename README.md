@@ -53,6 +53,7 @@ that wants the game skills pins awake-game-agent-skills itself.
 | `awake-terrain-authoring` | Author Awake heightmaps, dynamic terrain edits, geometry clipmaps, texture splatting, and terrain collision composition |
 | `awake-ui-design-audit` | Audit or remediate an Awake Compose screen, screenshot, or web reference for hierarchy, content density, design-system consistency, theme handling, responsive behavior, accessibility, and visual quality |
 | `awake-ui-layout-guidance` | Design and review retained Compose layouts in Awake when deciding between fixed and adaptive sizing, parent spacing, Spacer, arrangement, and alignment |
+| `awake-vfx-authoring` | Author hand-painted 3D skill and spell VFX with black-background RGBA textures, calibrated additive prefabs, particle/ribbon anti-artifact rules, and headless Vulkan parity verification |
 | `awake-web-to-compose` | Port a website or raw HTML/CSS into Awake Compose |
 
 ## Install in Claude Code
