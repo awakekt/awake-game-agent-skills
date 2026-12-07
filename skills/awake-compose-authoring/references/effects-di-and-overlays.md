@@ -116,3 +116,39 @@ fun PlayOverlay(model: PlayOverlayModel) {
     }
 }
 ```
+
+## 4. Embedded 3D viewports (`SceneViewport` & `rememberEmbeddedScene`, `:awake:scene:runtime`)
+
+Use `SceneViewport` and `rememberEmbeddedScene` (Awake Core `0.90+`) whenever Compose UI needs an
+embedded 3D preview, turntable, diorama, portrait, or in-place replay stage without tearing down
+the live scene:
+
+- **`SceneViewport(scene, camera = scene.camera, transparent = false, refresh = CanvasViewRefresh.Always, modifier)`**
+  (and the `SceneViewport(views, camera, transparent, refresh, modifier)` overload for an existing
+  `CanvasViews` handle): draws the offscreen 3D camera texture directly during the **Draw** phase
+  at exact measured pixel dimensions. Never wrap `CanvasOverlay` inside `BoxWithConstraints` to
+  fake a 3D viewport—composing during measure breaks `skipUnchangedComposition` and
+  `skipUnchangedMeasure`.
+- **`rememberEmbeddedScene(key, host = null) { ... }`**: resolves `EmbeddedSceneHost` from
+  `LocalContainer` (`SceneSession.container` provides it automatically), creates an isolated
+  `EmbeddedScene`, and disposes it deterministically via `DisposableEffect` when `key` changes or
+  the composable leaves the tree.
+- Never smuggle `SceneAppLifecycleRuntime` or a `prewarm` lambda through an ECS component just to
+  spawn a preview world; resolve `EmbeddedSceneHost` from `SceneSession.container` / `LocalContainer`.
+
+```kotlin
+context(_: Composer)
+fun ModelTurntableCard(modelNode: SceneNode) {
+    val stage = rememberEmbeddedScene(key = modelNode.name) {
+        camera(SceneCamera(eye = SceneVec3(0f, 1.4f, 4.2f), center = SceneVec3(0f, 0.9f, 0f)))
+        systems { standard3dPresentation() }
+    }
+    if (stage != null) {
+        SceneViewport(
+            scene = stage,
+            transparent = true,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+```
