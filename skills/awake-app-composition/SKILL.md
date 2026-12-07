@@ -7,8 +7,8 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-12-06'
-  keywords: Awake, Platform, Bootstrap, AppSpec, AppModule, ComposeHost, SceneSession, Container, ProvideContainer, ProvideChildContainer, WorldEventBus, lifecycle, MemoryPressure, DeviceProfile, ThermalState, FileCrashStorage, BrowserTransportOptions
+  last-updated: '2026-12-07'
+  keywords: Awake, Platform, Bootstrap, AppSpec, AppModule, ComposeHost, SceneSession, Container, ProvideContainer, ProvideChildContainer, WorldEventBus, EmbeddedScene, EmbeddedSceneHost, SceneViewport, lifecycle, MemoryPressure, DeviceProfile, ThermalState, FileCrashStorage, BrowserTransportOptions
 ---
 
 # Awake App Composition
@@ -45,10 +45,12 @@ editor-preview, service-container, or application-lifecycle responsibilities to 
 - Register app-wide services on Platform (including an optional app-level `Container` via
   `service(Container::class, appContainer)`). Register scene-scoped bindings declaratively through
   `di(module)` or `di { session -> ... }` on `SceneAppDsl`: `SceneSession.container` inherits the
-  app `Container`, disposes its own `AutoCloseable` services when the session closes, and is
-  automatically provided to scene Compose UI via `ProvideContainer`. For screen/overlay-local
-  Compose scopes, use `ProvideChildContainer` and `rememberScoped` (`:awake:compose:di`). Do not
-  hand-roll ad-hoc parallel service locators on `SceneAppLifecycleRuntime`.
+  app `Container`, automatically binds `EmbeddedSceneHost` for isolated secondary 3D stages,
+  disposes its own `AutoCloseable` services when the session closes, and is automatically provided
+  to scene Compose UI via `ProvideContainer`. For screen/overlay-local Compose scopes, use
+  `ProvideChildContainer` and `rememberScoped` (`:awake:compose:di`). Do not hand-roll ad-hoc
+  parallel service locators on `SceneAppLifecycleRuntime` or smuggle runtime handles through ECS
+  components.
 - Registered extension providers may carry private asset, environment, animation, terrain,
   placement, or generation configuration. Preserve unknown versioned payloads when a provider is
   unavailable; never silently discard them.

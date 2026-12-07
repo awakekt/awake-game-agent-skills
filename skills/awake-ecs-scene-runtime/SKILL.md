@@ -7,8 +7,8 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-12-06'
-  keywords: Awake, ECS, World, Entity, SceneDocument, SceneSession, SceneSchedule, WorldEventBus, TransformSystem, RenderSystem3D, StaticColliderStreamSystem
+  last-updated: '2026-12-07'
+  keywords: Awake, ECS, World, Entity, SceneDocument, SceneSession, SceneSchedule, WorldEventBus, EmbeddedScene, EmbeddedSceneSpec, EmbeddedSceneHost, SceneViewport, TransformSystem, RenderSystem3D, StaticColliderStreamSystem
 ---
 
 # Awake ECS Scene Runtime
@@ -25,7 +25,21 @@ then inspect the actual scene runtime API in `awake/scene/runtime` before writin
 
 - A scene session owns one `World`, scene document load/switch, its `SceneSchedule`, its
   scene-scoped `SceneSession.container` (configured via `di(module)` / `di { session -> ... }` on
-  `SceneAppDsl` and auto-disposed on teardown), and scene asset/extension access.
+  `SceneAppDsl`, automatically binding `EmbeddedSceneHost`, and auto-disposed on teardown), and
+  scene asset/extension access.
+- For isolated secondary 3D worlds (character previews, item turntables, summon altars, in-place
+  replay theaters, inspector stages) while the live scene stays running underneath, use
+  `EmbeddedScene` created through `EmbeddedSceneHost` (resolved from `SceneSession.container` or
+  `runtime.embeddedScenes`, Awake Core `0.90+`) rather than hand-managing a raw `World()`,
+  copy-pasting `LinkedHashMap<SpawnedNode, ScenePrewarm>` settlement loops, manually stepping a
+  dozen presentation systems, or smuggling runtime/prewarm references in an ECS component:
+  - Configure `componentBindings(...)`, optional `camera(SceneCamera(...))`, and phased `systems {
+    standard3dPresentation(); ... }` via `EmbeddedSceneSpec`.
+  - Spawn nodes with `stage.spawn(node, onAttached = { spawned, entities -> ... })` so async
+    prewarm, deferred renderer attachment, `isLoading` / `pendingCount`, dead-node pruning, view
+    invalidation, reverse-order despawn, and `AutoCloseable` system disposal are managed centrally
+    by `stage.advance(delta)` and `stage.close()`.
+  - Use `EmbeddedScene.headless(...)` in pure JVM unit tests without a GPU renderer.
 - Emit pure simulation/domain events (never UI commands, window IDs, toast structs, or Compose
   state) from ECS systems through `WorldEventBus` (`world.emitEvent`) backed by a bounded
   `FrameEventQueue`. Observe them outside ECS at the `SceneBridge` boundary via `drainWorldEvents`

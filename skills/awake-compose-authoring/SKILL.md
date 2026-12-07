@@ -8,8 +8,8 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-12-06'
-  keywords: Awake Compose, Composer, CompositionLocal, CompositionLocalProvider, DisposableEffect, SideEffect, derivedStateOf, DrainEffects, ProvideChildContainer, rememberScoped, OverlayWindowStack, OverlayWindowHost, slot API, state hoisting, remember, editor UI, SubcomposeLayout, zIndex, drawWithCache, nestedScroll, nested compose, canvas element, SceneCanvas, canvasContent
+  last-updated: '2026-12-07'
+  keywords: Awake Compose, Composer, CompositionLocal, CompositionLocalProvider, DisposableEffect, SideEffect, derivedStateOf, DrainEffects, ProvideChildContainer, rememberScoped, OverlayWindowStack, OverlayWindowHost, SceneViewport, rememberEmbeddedScene, EmbeddedScene, EmbeddedSceneHost, slot API, state hoisting, remember, editor UI, SubcomposeLayout, zIndex, drawWithCache, nestedScroll, nested compose, canvas element, SceneCanvas, canvasContent
 ---
 
 # Awake Compose Authoring
@@ -29,7 +29,7 @@ Then read the focused references below when their decision is involved:
 | Repeated, subcomposed, or lazy content | [`08-lazy-lists.md`](https://github.com/awakekt/awake/blob/main/docs/reference/compose-engine/08-lazy-lists.md) and `SubcomposeLayout` / `BoxWithConstraints` |
 | Gestures, multi-touch, or nested scroll | `Modifier.transformable`, `Modifier.nestedScroll`, [`12-gestures.md`](https://github.com/awakekt/awake/blob/main/docs/reference/compose-engine/12-gestures.md) |
 | Custom caching or sibling layer ordering | `Modifier.drawWithCache`, `Modifier.zIndex`, [`10-graphics-layer.md`](https://github.com/awakekt/awake/blob/main/docs/reference/compose-engine/10-graphics-layer.md) |
-| Synchronous effects (`DisposableEffect`/`SideEffect`), scoped Compose DI, or overlapping overlay windows | [`references/effects-di-and-overlays.md`](references/effects-di-and-overlays.md) |
+| Synchronous effects (`DisposableEffect`/`SideEffect`), scoped Compose DI, overlapping overlay windows, or embedded 3D viewports (`SceneViewport`) | [`references/effects-di-and-overlays.md`](references/effects-di-and-overlays.md) |
 | Keep steady-state UI zero-allocation and safe when a host skips unchanged frames | [`references/frame-skipping.md`](references/frame-skipping.md) |
 | Decide whether a gap belongs to a component, its parent, or a distinct layout relationship | [`references/structural-spacing.md`](references/structural-spacing.md) |
 | Choose fixed versus adaptive size, Row/Column vs FlowRow/FlowColumn vs FlexBox, preview frames, Spacer, arrangement, or alignment | [`awake-ui-layout-guidance`](../awake-ui-layout-guidance/SKILL.md) |
