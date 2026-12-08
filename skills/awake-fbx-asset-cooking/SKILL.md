@@ -4,7 +4,7 @@ description: Convert FBX source assets, including Mixamo characters and clips, i
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-07'
+  last-updated: '2026-12-08'
 ---
 
 # Awake FBX Asset Cooking
@@ -45,7 +45,9 @@ offline cooker only after FBX2glTF and Blender have demonstrated a recurring, re
 3. Load the GLB through `:awake:asset:gltf`; adapt the loaded scene to `AnimationLibrary`, then
    select clips via `AnimationPlayer`/`Animator`.
 4. Keep the mesh-and-skeleton asset and its animation-only assets together in the consumer asset
-   pack. Retargeting, gameplay state selection, and asset catalog policy remain consumer concerns.
+   pack. For cross-rig retargeting, IK, skinning modes, and weight-transfer workflows after
+   loading, follow [character animation](../awake-character-animation/SKILL.md); gameplay state
+   selection and asset catalog policy remain consumer concerns.
 
 ## Acceptance check
 
@@ -55,6 +57,8 @@ Before accepting a cooked asset, verify all of the following in a focused sample
 - The bind pose is intact; no exploding or offset limbs.
 - Every intended clip is present, named predictably, and plays for its full duration.
 - Skinning respects Awake's current shader joint limit (`MAX_JOINTS = 64`).
+- Skeleton passes `Skeleton.validate` and `validateSkinWeights`, and L/R shoulder/clavicle weights
+  are symmetric before blaming skinning math or remeshing.
 - Materials/textures render acceptably under Awake's current glTF support.
 
 If a check fails, retain the original FBX and generated GLB, record the converter version and full
