@@ -36,6 +36,7 @@ that wants the game skills pins awake-game-agent-skills itself.
 | `awake-audio-verification` | Verify game audio assets (`earshot` CLAP/Whisper/LUFS/loop-seam checks) and deterministic ECS audio cue/phase synchronization (`SoundCue`, `OnStart`/`OnHold`/`OnRelease`, timeline markers) |
 | `awake-camera-director` | Direct cinematic cameras, lighting, beat-synced audio/music, slow-motion speed ramps, scripted staging, and deterministic `InputTake` replay to preview storyboards and capture headless gameplay trailers |
 | `awake-canvas-binding` | Choose canvas or Compose for in-game UI, then build canvas prefabs and bind them at runtime through typed `CanvasParts` handles, without magic string ids |
+| `awake-character-animation` | Rig, skin, animate, retarget, and debug 3D characters: choose LBS vs DQS (`SkinnedPose.skinningMode`), diagnose asymmetric weights before remeshing, wire IK solvers and pose-landmark retargeting, and auto-skin equipment |
 | `awake-compose-authoring` | Author Compose-shaped UI on Awake's retained :awake:compose runtime |
 | `awake-core-math` | Rules for using Awake's `core.math` types (Vec3, Mat4, Camera) and for writing per-frame ECS systems without allocating |
 | `awake-ecs-authoring` | Rules for authoring Awake ECS components, systems, `EcsTag` state markers, `AnimationCue`/`SoundCue` pipelines, and scenes |

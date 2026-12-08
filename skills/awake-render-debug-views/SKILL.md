@@ -4,7 +4,7 @@ description: Look inside an Awake 3D frame instead of guessing. Switch the scene
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-10-10'
+  last-updated: '2026-12-08'
 ---
 
 # Awake Render: Debug Views
@@ -25,7 +25,7 @@ tune: one frame of the right view answers what a constant sweep only guesses at.
 | Terrain paints the wrong material, mirrored or shifted | `DominantLayer`, `LayerWeights` | Which palette layer wins where, and how layers blend |
 | Terrain too dark or bright, or baked shadows misplaced | `Lightmap` | The bake exactly as stored, before lighting |
 | Judging form, lighting or shadow through busy textures | `Clay` | Every lit surface in one grey, so only shape, sun, shadow and ambient remain |
-| A skinned mesh spikes, tears or bends at the wrong place | `JointWeights`, then `SelectedJointWeight` | Hard seams are rigid or broken weighting; the selected joint's paint shows how far its influence reaches |
+| A skinned mesh spikes, tears or bends at the wrong place | `JointWeights`, `SelectedJointWeight`, `showSkeleton` | Hard seams or L/R asymmetry indicate broken or missing clavicle/joint weighting; `showSkeleton` confirms bones sit inside the mesh ([character animation](../awake-character-animation/SKILL.md)) |
 | Too dense, badly triangulated, or deforming oddly under a pose | `showWireframe` | The triangle edges, over any view, moving with a skinned mesh's pose |
 
 ## Turn one on
@@ -37,6 +37,7 @@ world.debugSettings().apply {
     renderDebugView = RenderDebugView.ShadowVisibility
     renderDebugLayer = 0 // ShadowMap's layer, or SelectedJointWeight's joint
     showWireframe = true // edges over whichever view is on, or over the lit frame
+    showSkeleton = true // live animated bone lines, coloured to match JointWeights
 }
 ```
 
