@@ -4,7 +4,7 @@ description: Author Awake heightmaps, dynamic terrain edits, geometry clipmaps, 
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-22'
+  last-updated: '2026-12-09'
 ---
 
 # Awake Terrain Authoring
@@ -101,6 +101,37 @@ ceiling if streaming radii and quality floors assume desktop hardware:
   (for example 360 to 480 short edge at 30 fps) rather than pinning a fixed resolution, so unlisted
   weak GPUs self-heal instead of stalling at single-digit FPS. Turn off anisotropic filtering on
   low presets, and avoid pinning uncompressed multi-MB audio/asset buffers on Android's Java heap.
+
+## World props, foliage overdraw, flat tiled grids, and `MSFT_lod`
+
+Environment props, foliage layers, and planar sky/water grids often dominate mobile vertex and
+fragment cost alongside terrain surfaces. Cook and wire them with these invariants (see
+[awake-fbx-asset-cooking](../awake-fbx-asset-cooking/SKILL.md) and its
+[GLB optimization reference](../awake-fbx-asset-cooking/references/glb-optimization-and-lod-cooking.md)
+for full algorithms):
+
+- **Flat tiled cloud and water grids:** Merge coplanar equal-cell quads via greedy 2D
+  maximal-rectangle partitioning while preserving winding/normals and proportional `REPEAT` UVs.
+  Any runtime skirt or border generator reading those meshes must mark **every grid cell covered by
+  each triangle's full cell AABB**, never only a single centroid cell per triangle, so merged
+  multi-cell rectangles do not produce interior seams or stray skirts.
+- **Foliage alpha-cutout overdraw & clutter shadows:** Tight-crop dead transparent margins on flat
+  `[0, 1]` alpha-cutout quads (zero visual loss), thin interior overlapping cards via hull-seeded
+  spatial thinning that preserves whole tufts, strips, and stalks, and strip `castsShadows`
+  declaratively on small ground clutter while keeping architectural landmarks and trees casting
+  shadows.
+- **Safe Policy-A world prop atlases:** Merge multi-primitive static world props strictly within
+  matching material/attribute barriers—never merge `OPAQUE` with `MASK`/`BLEND` (preserves mobile
+  Early-Z) or collapse independently toggled child nodes (night lights, additive glows). Use the
+  SHA-256 identical-texture fast path for tiled surfaces, `8px` wrap-extruded gutters +
+  multi-iteration RGBA alpha-bleed on `<= 2048×2048` `MASK` atlases, and co-update referencing
+  cell prop prefabs atomically.
+- **`MSFT_lod` world props & `LodQuality(bias = 1)` gate:** `GltfLodCooker` emits
+  `MSFT_screencoverage = [baseScreenCoverage, ...]` (for 1 LOD level, LOD0→LOD1 switches at
+  `baseScreenCoverage`), and Low/mobile presets apply `LodQuality(bias = 1)`, displaying LOD1 **up
+  close**. Proof cooked terrain props in headless Vulkan under forced `LodQuality(bias = 1)` before
+  shipping, and exclude legacy open-boundary textured buildings whose UV seams tear under
+  border-only simplification.
 
 ## Routing
 
