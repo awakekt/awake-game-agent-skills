@@ -8,8 +8,8 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-12-07'
-  keywords: Awake Compose, Composer, CompositionLocal, CompositionLocalProvider, DisposableEffect, SideEffect, derivedStateOf, DrainEffects, ProvideChildContainer, rememberScoped, OverlayWindowStack, OverlayWindowHost, SceneViewport, rememberEmbeddedScene, EmbeddedScene, EmbeddedSceneHost, slot API, state hoisting, remember, editor UI, SubcomposeLayout, zIndex, drawWithCache, nestedScroll, nested compose, canvas element, SceneCanvas, canvasContent
+  last-updated: '2026-12-09'
+  keywords: Awake Compose, Composer, CompositionLocal, CompositionLocalProvider, DisposableEffect, SideEffect, derivedStateOf, DrainEffects, ProvideChildContainer, rememberScoped, OverlayWindowStack, OverlayWindowHost, SceneViewport, rememberEmbeddedScene, EmbeddedScene, EmbeddedSceneHost, PolledIntState, DrawModifierNode, buildSemantics, Modifier.offset, CanvasOverlay, slot API, state hoisting, remember, editor UI, SubcomposeLayout, zIndex, drawWithCache, nestedScroll, nested compose, canvas element, SceneCanvas, canvasContent
 ---
 
 # Awake Compose Authoring
@@ -172,10 +172,14 @@ after a variable-length sequence in the same node.
 
 ### State, steady-state allocations, and skipped frames
 
-A host may skip a frame whose inputs did not change: hold displayed values in snapshot state, not
-plain fields, and do not compose inside measure (`BoxWithConstraints`) when `LocalViewportSize`
-suffices. Use inline `remember` (0–3 keys), `rememberGroup`, and `CompositionLocalProvider`
-directly—never hand-write per-widget `*Cache` classes. Read [`references/frame-skipping.md`](references/frame-skipping.md).
+A host may skip unchanged frames: hold displayed values in snapshot state, avoid
+`BoxWithConstraints` in steady-state HUDs (use `LocalViewportSize`, `Layout`, or placement
+modifiers), move indicators with placement-only `Modifier.offset { ... }`, and run continuous
+animations in `DrawModifierNode` with cached `DrawPath`s. In production HUD builds (Awake `0.96.0+`),
+set `ComposeHost.buildSemantics = false`, keep `projectWhenHidden = false`, prefer unboxed
+`PolledIntState`, and rely on placement-only `CanvasOverlay` followers. Use inline `remember`
+(0–3 keys), `rememberGroup`, and `CompositionLocalProvider` directly—never hand-write per-widget
+`*Cache` classes. Read [`references/frame-skipping.md`](references/frame-skipping.md).
 
 ## Compose inside a canvas element: `compose { }`
 
@@ -224,26 +228,11 @@ Its limits:
 
 ## Before finishing
 
-- The calling convention is `context(_: Composer)`, not an unarmed `@Composable` annotation.
-- Shared dependencies are constructed explicitly and use `CompositionLocalProvider` only inside the
-  UI tree where deep scope is useful.
-- Shared state is hoisted; reusable controls take values and callbacks; local transient state alone
-  uses `remember`.
-- Slots express caller-owned content; stable `key(...)` values protect repeated/reorderable state.
-- Modifier links are stateless.
-- Read [`references/structural-spacing.md`](references/structural-spacing.md) before deciding
-  between component padding, a uniform parent gap, and a `Spacer`.
-- Visible controls are design-system recipes, not app-authored `Style` or replacement widgets.
-- Read `awake-ui-performance` before adding work inside a content lambda and
-  `awake-ui-verification` before claiming visual fidelity or changing snapshots.
-- Component verified with `composeFrame(...) { ... }.captureImage(...)` in its desktop test suite
-  to prove pure-JVM visual rendering alongside semantics assertions (`onNodeWithTag`).
-- Keep Compose-facing visual components as PascalCase nouns (`ShadcnButton`, `ShadcnInput`). A
-  lowercase `shadcn*` function is a deprecated compatibility shim only; it delegates to the
-  PascalCase API and must not become a second implementation.
-- Use named content slots for caller-owned visible regions. A convenience label/icon overload may
-  delegate to the same slot path, but must not create a parallel layout or modifier-order path.
-- Choose the least powerful layout primitive that expresses the relationship: `Row`/`Column` for
-  one non-wrapping axis, `FlowRow`/`FlowColumn` for wrapping, and `FlexBox` only for flex-specific
-  grow/shrink/order/reverse/line-alignment behavior. Follow [`awake-ui-layout-guidance`](../awake-ui-layout-guidance/SKILL.md)
-  for the decision and verification rules.
+- Calling convention is `context(_: Composer)`, not `@Composable`; modifier links are stateless.
+- Construct shared dependencies explicitly; use `CompositionLocalProvider` only for deep UI scope.
+- Hoist shared state; reusable controls take values/callbacks; use `remember` only for local transient state.
+- Use named slots for caller-owned visible regions (a convenience overload delegates to the same slot path) and stable `key(...)` for repeated/reorderable state.
+- Read [`references/structural-spacing.md`](references/structural-spacing.md) for padding vs parent gap vs `Spacer`, `awake-ui-performance` before adding content-lambda work, and `awake-ui-verification` before claiming visual fidelity.
+- Visible controls use design-system recipes (`ShadcnButton`, `ShadcnInput` PascalCase nouns; lowercase `shadcn*` shims are deprecated delegates only).
+- Verify components with `composeFrame(...) { ... }.captureImage(...)` and semantics assertions (`onNodeWithTag`) in desktop tests.
+- Pick the least powerful layout primitive (`Row`/`Column`, `FlowRow`/`FlowColumn`, `FlexBox` only for flex grow/shrink/order/reverse/line-alignment) and avoid `BoxWithConstraints` in steady-state HUDs; follow [`awake-ui-layout-guidance`](../awake-ui-layout-guidance/SKILL.md).

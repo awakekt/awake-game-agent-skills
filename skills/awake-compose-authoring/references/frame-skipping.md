@@ -10,11 +10,25 @@ recomposes or re-measures the whole tree. Write UI that stays correct with them 
   `PolledState` over a value a store or system owns). A plain field or a getter polled each frame
   changes without the runtime knowing, so a skipped frame keeps showing the old value. Run the
   host's `verifySkippedCompositions` on a screen before turning skipping on for it.
-- **Do not compose inside measure for content that animates or only needs viewport size.**
-  `BoxWithConstraints` runs subcomposition during measure every frame, so a clock read in there
-  invalidates measure every frame and even an idle panel pays subcomposition cost. Use
-  `LocalViewportSize.current` with `Box` when you only need viewport bounds; size from placement
-  otherwise, and read `LocalFrameClock` in draw, only while something moves.
+- **Do not use `BoxWithConstraints` in steady-state HUDs or overlays.** `BoxWithConstraints` runs
+  subcomposition during measure on every frame, so any clock read invalidates measure and even an
+  idle HUD panel pays subcomposition cost. Use `LocalViewportSize.current` with `Box` when you only
+  need viewport bounds, rely on parent constraints (`fillMaxWidth()`, `weight()`), or write a custom
+  `Layout` / placement modifier instead. When cleaning up a legacy codebase, add a CI ratchet test
+  that locks the remaining `BoxWithConstraints` count in HUD packages so new sites cannot slip in.
+- **Keep moving HUD indicators and continuous animations out of composition and measure.**
+  - Use placement-only `Modifier.offset { IntOffset(x, y) }` (`Density.() -> IntOffset`) for moving
+    HUD indicators, dragged windows, pointer badges, and screen followers rather than `Dp` offsets
+    or recomposed padding. Moving coordinates are read strictly during placement, giving **0
+    recompositions and 0 remeasures** when `skipUnchangedComposition` and `skipUnchangedMeasure`
+    are on.
+  - Drive continuous visual animations (cooldown sweeps, cast bars, pulsing rings, minimap trails)
+    from a draw-phase `DrawModifierNode` (or `Modifier.drawWithCache`) that caches `DrawPath`
+    geometry across frames and rebuilds paths only when bounds or shape inputs change, reading
+    `LocalFrameClock` strictly in draw while motion is active.
+  - For world-anchored HUD followers, rely on `CanvasOverlay` (`:awake:ui:canvas`, Awake `0.96.0+`),
+    which keeps moving and hidden followers on placement-only / draw-only modifier nodes instead of
+    recomposing or remeasuring the overlay subtree every frame.
 - **Pace continuous HUD feeds and quantize floats before writing snapshot state.** Because skipping
   is root-wide, a single HUD piece mutating raw unquantized floats at 60–120 Hz (minimap bounds,
   camera heading, roaming entity markers, skill/buff cooldown progress, pulse curves, fade alphas,
@@ -38,6 +52,26 @@ recomposes or re-measures the whole tree. Write UI that stays correct with them 
   source file path into the production `.wasm` binary. Pass a plain lambda `{ ... }` instead.
 - **Compare with two runs a side.** Frame cost on one build can settle at two levels between runs.
   A before/after claim needs two agreeing runs of each side on the same commit.
+
+## Production HUD settings & Awake `0.96.0+` unboxed primitives
+
+- **Disable semantics tree construction in production in-game HUD builds (`ComposeHost.buildSemantics = false`).**
+  `ComposeHost.buildSemantics` defaults to `true` so editors, UI tests (`onNodeWithTag`), and
+  screen readers observe the full semantics tree. For shipping in-game HUDs with no active
+  accessibility consumer, wire `ComposeHost.buildSemantics = false` from your app's UI-skip
+  settings to eliminate the per-frame semantics walk and release cached semantics nodes while
+  keeping it `true` in tests, editors, and accessibility mode.
+- **Keep `projectWhenHidden = false` on hidden HUD panels.** On `ContextualEffectDrainer.bindProjected`,
+  leave `projectWhenHidden = false` (the default) for closed windows and panels so neither
+  `StateFingerprint` nor projection runs while hidden, and reopening immediately projects fresh
+  state. Enable `projectWhenHidden = true` only when a hidden panel must still drive an external
+  badge or notification counter.
+- **Avoid `Int` boxing in state keys and polled counters — use `PolledIntState`.** A generic
+  `PolledState<Int>` or boxed `Int` key allocates a boxed value on every read/poll once numbers
+  exceed JVM's `-128..127` cache (frame counters, tick revisions, HP/currency counters). On Awake
+  `0.96.0+`, subclass `PolledIntState` (`readInt()` / `intValue` / primitive `val v by state`
+  delegate) so runtime read tracking stores and compares unboxed `Int` primitives with zero
+  allocation.
 
 ## Steady-state composition and allocation discipline
 

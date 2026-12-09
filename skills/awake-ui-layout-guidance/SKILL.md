@@ -8,8 +8,8 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-25'
-  keywords: Awake Compose, layout, Row, Column, FlowRow, FlowColumn, FlexBox, fixed size, adaptive size, Spacer, alignment, showcase
+  last-updated: '2026-12-09'
+  keywords: Awake Compose, layout, Row, Column, FlowRow, FlowColumn, FlexBox, BoxWithConstraints, Layout, Modifier.offset, DrawModifierNode, fixed size, adaptive size, Spacer, alignment, showcase
 ---
 
 # Awake UI Layout Guidance
@@ -54,6 +54,8 @@ verified.
 | Horizontal children that wrap into additional rows | `FlowRow` | A `Row` with manual line breaks, or a `FlexBox` used only for ordinary wrapping |
 | Vertical children that wrap into additional columns | `FlowColumn` | A `Column` with manual column bookkeeping |
 | CSS-like flex behavior: grow/shrink, reverse direction, per-item order, line distribution, or cross-line alignment | `FlexBox` | Nested `Row`/`Column` trees that simulate flex behavior with magic widths or spacers |
+| Viewport-responsive or steady-state HUD overlay sizing | `Box` + `LocalViewportSize.current`, parent constraints, or custom `Layout` | `BoxWithConstraints` (triggers subcomposition during measure every frame) |
+| Moving HUD indicators, dragged panels, or continuous visual animations | Placement-only `Modifier.offset { ... }` / draw-phase `DrawModifierNode` with cached `DrawPath` | Per-frame `Dp` offsets, recomposed padding, or layout-state animation loops |
 
 ### Row and Column
 
@@ -99,6 +101,24 @@ verified.
   with `weight()` is clearer and easier to verify.
 - Do not use `FlexBox` to paper over an unknown parent width. Fix the parent constraints first,
   then choose the primitive that matches the actual relationship.
+
+### Steady-state HUDs: avoid `BoxWithConstraints` and move in placement or draw
+
+- **Never use `BoxWithConstraints` in steady-state HUDs or overlays.** It triggers subcomposition
+  during measure on every frame, defeating `ComposeHost.skipUnchangedMeasure`. Use
+  `LocalViewportSize.current` with `Box`, parent constraints (`fillMaxWidth()`, `weight()`), or a
+  custom `Layout` / placement modifier instead, and lock any remaining legacy call sites behind a
+  downward CI ratchet.
+- **Move HUD indicators and followers in placement (`Modifier.offset { ... }`).** Use the
+  lambda overload `Modifier.offset { IntOffset(x, y) }` rather than `Dp` offsets or recomposed
+  padding for moving markers, dragged windows, and followers so position updates trigger **0
+  recompositions and 0 remeasures**.
+- **Run continuous visual animations in draw (`DrawModifierNode`).** Keep pulsing borders, radial
+  sweeps, and animated trails inside a `DrawModifierNode` (caching `DrawPath` instances across
+  frames) instead of mutating layout state on every tick.
+- See [`awake-compose-authoring/references/frame-skipping.md`](../awake-compose-authoring/references/frame-skipping.md)
+  for `ComposeHost.buildSemantics = false`, `projectWhenHidden = false`, unboxed `PolledIntState`,
+  and Awake `0.96.0+` placement-only `CanvasOverlay` followers.
 
 ## Catalog contract
 
