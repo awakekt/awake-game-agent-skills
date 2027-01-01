@@ -8,7 +8,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-12-09'
+  last-updated: '2027-01-01'
   keywords: Awake Compose, Composer, CompositionLocal, CompositionLocalProvider, DisposableEffect, SideEffect, derivedStateOf, DrainEffects, ProvideChildContainer, rememberScoped, OverlayWindowStack, OverlayWindowHost, SceneViewport, rememberEmbeddedScene, EmbeddedScene, EmbeddedSceneHost, PolledIntState, DrawModifierNode, buildSemantics, Modifier.offset, CanvasOverlay, slot API, state hoisting, remember, editor UI, SubcomposeLayout, zIndex, drawWithCache, nestedScroll, nested compose, canvas element, SceneCanvas, canvasContent
 ---
 
@@ -24,6 +24,7 @@ Then read the focused references below when their decision is involved:
 
 | Need | Read |
 |---|---|
+| Gameplay hierarchy, selection actions, pause and spectator visibility | [awake-game-hud-design](../awake-game-hud-design/SKILL.md) |
 | Ambient UI dependency | [`03-composition-locals.md`](https://github.com/awakekt/awake/blob/main/docs/reference/compose-engine/03-composition-locals.md) |
 | Modifier state or a new modifier | [`02-modifier.md`](https://github.com/awakekt/awake/blob/main/docs/reference/compose-engine/02-modifier.md) and [`17-modifier-parity.md`](https://github.com/awakekt/awake/blob/main/docs/reference/compose-engine/17-modifier-parity.md) |
 | Repeated, subcomposed, or lazy content | [`08-lazy-lists.md`](https://github.com/awakekt/awake/blob/main/docs/reference/compose-engine/08-lazy-lists.md) and `SubcomposeLayout` / `BoxWithConstraints` |
@@ -119,6 +120,9 @@ Pass explicit parameters to reusable leaf controls. A local or container is UI-s
 implicit global state; never use locals for transient paint state (alpha, transforms).
 
 ## State and slots
+
+For a gameplay strip, render only the current selection's actions. Remove inactive hit targets
+when switching to pause, result or replay. Check keyboard routing as well as visible controls.
 
 Hoist shared state to the lowest UI ancestor that reads or changes it. Expose new reusable controls
 as controlled APIs: value/state in, event callbacks out. Keep only truly private, transient UI

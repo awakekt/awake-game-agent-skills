@@ -10,7 +10,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-07'
+  last-updated: '2027-01-01'
   keywords: Awake, canvas, Compose, canvas or Compose, screen HUD, migrate canvas to Compose, canvasContent, CanvasContent, CanvasEntityApplier, CanvasContentSystem, declarative canvas, canvas content, prefab placement, nested compose, canvasPrefab, CanvasParts, CanvasWidgetParts, SceneCanvasElement, CanvasElement, nameplate, HUD widget, typed handle, magic string
 ---
 
@@ -18,9 +18,9 @@ metadata:
 
 Use this skill when code drives in-game canvas UI: nameplates, bars over entities, floating text,
 target markers, and prefabs authored in an editor. Declare state-driven canvas UI with `canvasContent`. Bind an authored prefab through
-typed `CanvasParts` handles. For the state that drives them, read
-[awake-state-management](../awake-state-management/SKILL.md) (HUD section) first; for sizing and
-spacing, [awake-ui-layout-guidance](../awake-ui-layout-guidance/SKILL.md).
+typed `CanvasParts` handles. Choose visible in-play controls with [awake-game-hud-design](../awake-game-hud-design/SKILL.md).
+Use [awake-state-management](../awake-state-management/SKILL.md) for HUD state and
+[awake-ui-layout-guidance](../awake-ui-layout-guidance/SKILL.md) for placement.
 
 ## Canvas content, a prefab, or Compose?
 

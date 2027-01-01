@@ -10,7 +10,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-12-09'
+  last-updated: '2027-01-01'
   keywords: Awake, performance, zero-allocation, ECS, StaticTransform, FamilySpec, sparse-set, culling, castsShadows, DoEscapeAnalysis, Lavapipe, SwiftShader, loading, streaming, StaticColliderStreamSystem, mobile, WasmJs, frame-pacing, netcode
 ---
 
@@ -188,6 +188,10 @@ Before declaring a performance or streaming change done, verify with automated t
 5. **Teardown memory check:** Verify closing the scene or `SceneSession` releases cached references.
 
 ## Route Elsewhere
+
+For which controls should remain on screen, use [awake-game-hud-design](../awake-game-hud-design/SKILL.md).
+Benchmark the interactive HUD with real controls visible. A reduced spectator overlay measures
+a different workload.
 
 - Component pools, `EcsTag`, and `Family` query details: [awake-ecs-authoring](../awake-ecs-authoring/SKILL.md).
 - Vector/matrix math and zero-alloc `Vec3`/`Mat4` rules: [awake-core-math](../awake-core-math/SKILL.md).

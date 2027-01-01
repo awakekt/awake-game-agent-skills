@@ -8,7 +8,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-12-06'
+  last-updated: '2027-01-01'
   keywords: Awake state, MVI, Store, Contract, Intent, Effect, EffectSource, EffectDrainer, ContextualEffectDrainer, ProjectedStore, RevisionGate, StateFingerprint, FrameEventQueue, FrameEventRouter, WorldEventBus, OverlayWindowStack, OverlayWindowHost, SceneBridge, SceneBridgeHandle, drainEffects, StateFlow, reducer, effect draining, editor state, overlay state, ViewModel, window state
 ---
 
@@ -114,6 +114,11 @@ when it completes. Do not make a later Compose pass responsible for collecting, 
 acknowledging that effect.
 
 ## In-game HUD and gameplay windows (ECS ↔ Store ↔ View)
+
+Use [awake-game-hud-design](../awake-game-hud-design/SKILL.md) for action priority and visibility.
+Derive available actions from phase, selection and input ownership at the frame boundary. Route
+shortcuts and pointer activation through the same intent validation. A modal must also block
+underlying world input. A hidden widget alone cannot enforce that rule.
 
 Game HUDs (inventory, taskbar, skill tree, quest log, party, guild, chat, NPC dialog) follow the
 exact same Store/Contract separation whether rendered via retained Compose (`:awake:compose`) or
