@@ -1,7 +1,7 @@
 ---
 name: awake-reusable-systems
 description: >
-  Architecture and design rules for building reusable, game-agnostic gameplay libraries and modular
+  Decide placement and public or private distribution before extracting reusable gameplay libraries and modular
   systems on Awake: neutral mechanisms over game vocabulary, kind-plus-parameter schemas,
   data-driven formulas and typed hooks, layered dependency boundaries with thin pairwise glue
   modules, UI-free deterministic command/snapshot models, and multi-genre verification tests. Read
@@ -9,7 +9,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-28'
+  last-updated: '2027-01-01'
   keywords: Awake, reusable, library, architecture, modular, DAG, deterministic, data-driven, hooks, serialization
 ---
 
@@ -20,6 +20,35 @@ cleanly decoupled from any single game's vocabulary, data, or UI. Pairs with
 [awake-ecs-authoring](../awake-ecs-authoring/SKILL.md),
 [awake-state-management](../awake-state-management/SKILL.md), and
 [awake-net-authoring](../awake-net-authoring/SKILL.md).
+
+## Decide where the code belongs
+
+Start with a concrete behavior in the game. Describe its inputs, outputs and owner before
+extracting it. For example, a turn-based game might use all four layers below.
+
+| Question | Owner | Example |
+|---|---|---|
+| Does it supply a neutral engine operation? | Awake Core, subject to the promotion test | Fixed-step time |
+| Can independent games configure the same policy? | Optional gameplay library | Turn scheduling with a tie-break hook |
+| Does it depend on the game's vocabulary, tuning or content? | Game | Turn limits, actor presets and rewards |
+| Is it used only to edit content? | Authoring tool | Turn timeline inspector |
+
+Keep the behavior in the game until reuse is demonstrated. Use the tests in section 6.
+A general engine operation qualifies for promotion only with two credible independent
+consumers or a specific public API gap that an adapter cannot solve. Follow the
+[Core placement review](https://github.com/awakekt/awake-agent-skills/blob/main/skills/awake-framework-boundary/SKILL.md#placement-pr-checklist)
+for that decision.
+
+Choose visibility separately. An optional library can be public or private. Check ownership,
+license terms and approval to publish each source, asset and fixture. Keep material with
+unresolved rights in its existing scope. Public examples should use invented data and
+omit internal names, locations and access details.
+
+Wire the library at the game composition root. Core and standard scene data must remain
+usable independently. If the game offers a standalone build, resolve and package it without
+optional repositories, credentials or binaries. Inspect its dependency graph and package.
+In the integrated build, prove the intended implementation runs. Replay a success and a
+failure case in both variants and explain any expected differences.
 
 ## 1. Mechanisms, Not Game Vocabulary
 
@@ -140,7 +169,7 @@ sealed interface CommandResult<out E> {
 - **Build on stable Core APIs.** Depend on stable foundations (`:awake:ecs`, `:awake:core:math`,
   `:awake:core:expression`, `:awake:core:schema`, `:awake:ai`, `:awake:net:api`) rather than
   coupling large libraries to moving rendering or UI internals. If a missing primitive belongs in
-  the engine itself, add it to Core instead of re-implementing a private copy.
+  the engine itself, apply the promotion test above before proposing a Core change.
 - **Keep pixel tests where pixels are drawn.** Reusable logic libraries verify state transitions,
   determinism, serialization round-trips, and allocation budgets — never Core rendering baselines.
 - **Prove genericity in every module's test suite:**
@@ -154,6 +183,13 @@ sealed interface CommandResult<out E> {
      game-authored data in library code, comments, presets, or test fixtures.
 
 ## Review Checklist
+
+Include these placement checks in extraction and integration PRs.
+
+- [ ] Identify the owner, dependency direction, inputs and outputs. Explain what stays in the game.
+- [ ] Supply reuse evidence or the Core promotion rationale, as applicable.
+- [ ] Confirm distribution rights and check public diffs, fixtures, logs and review text for restricted details.
+- [ ] For optional integrations, report package isolation and behavior on the supported build paths.
 
 - [ ] Public identifiers name mechanisms, never a specific game's vocabulary.
 - [ ] Configurable behaviors use `kind` + validated parameter bags with optional presets.

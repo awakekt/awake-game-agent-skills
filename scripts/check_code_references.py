@@ -45,9 +45,8 @@ class Core:
         self.root, self.ref = root, ref
         files = self._git("ls-tree", "-r", "--name-only", ref).splitlines()
         self.files = set(files)
-        self.dirs = {str(Path(f).parent) for f in files} | {
-            str(p) for f in files for p in Path(f).parents if str(p) != "."
-        }
+        # Git tree paths and reference keys use forward slashes on every host.
+        self.dirs = {parent.as_posix() for f in files for parent in Path(f).parents}
         self._declared: dict[str, bool] = {}
 
     def _git(self, *args: str) -> str:
@@ -139,7 +138,7 @@ def check(bundle: Path, core: Core) -> list[tuple[str, int, str]]:
         for line, ref, link in found:
             why = problem(core, ref, link, declared, ignored)
             if why:
-                failures.append((str(file.relative_to(bundle)), line, why))
+                failures.append((file.relative_to(bundle).as_posix(), line, why))
     return failures
 
 
