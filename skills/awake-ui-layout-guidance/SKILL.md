@@ -8,7 +8,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-12-09'
+  last-updated: '2027-01-01'
   keywords: Awake Compose, layout, Row, Column, FlowRow, FlowColumn, FlexBox, BoxWithConstraints, Layout, Modifier.offset, DrawModifierNode, fixed size, adaptive size, Spacer, alignment, showcase
 ---
 
@@ -16,6 +16,13 @@ metadata:
 
 Use this skill before changing a catalog page, preview shell, or composed component layout. The
 goal is predictable bounds under both the headless preview viewport and the live application host.
+
+## Gameplay command groups
+
+Use [awake-game-hud-design](../awake-game-hud-design/SKILL.md) before choosing a layout for an
+in-play toolbar. Remove duplicated actions and switch choices with the selection first. A short
+command strip usually fits a single row. Wrap only when the player needs the visible commands
+together and the extra line preserves the play area and usable targets.
 
 ## Size ownership
 
@@ -71,7 +78,7 @@ verified.
 
 ### FlowRow and FlowColumn
 
-- Use `FlowRow` for repeated content whose number or width can exceed the available width:
+- Use `FlowRow` for repeated, independently wrappable content whose number or width can exceed the available width:
   chips, tags, compact buttons, filters, and responsive card specimens. Use `FlowColumn` for the
   corresponding height-to-columns case.
 - Give the flow container a bounded axis when wrapping is expected. Under an unbounded main axis,

@@ -9,7 +9,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-12-06'
+  last-updated: '2027-01-01'
 ---
 
 # Awake: Camera Director & Trailer Capture
@@ -168,6 +168,10 @@ Choose the preset matching the target channel:
   [awake-gif-evidence](../awake-gif-evidence/SKILL.md).
 
 ## Verification Checklist
+
+When the claim concerns gameplay controls, pair the trailer with a capture of the interactive
+HUD in the same situation. Label spectator footage and hidden controls. Follow
+[awake-game-hud-design](../awake-game-hud-design/SKILL.md) for the input checks.
 
 - [ ] Inspected the target scene with `awake stage` / `inspect_stage` (or verified scene markers/coords)
       so every referenced subject, rail, camera, marker, take, and audio path exists.

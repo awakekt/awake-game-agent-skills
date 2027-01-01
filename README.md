@@ -43,6 +43,7 @@ that wants the game skills pins awake-game-agent-skills itself.
 | `awake-ecs-scene-runtime` | Consume Awake ECS scenes from a game or sample: scene documents, entity content, scene sessions, scheduling, and lifecycle-safe activation |
 | `awake-editor-plugin-authoring` | Write an editor plugin for Awake Studio or any other Awake editor host against the public Apache contract com.awakekt.awake.editor:contract |
 | `awake-fbx-asset-cooking` | Convert FBX source assets (including Mixamo characters and clips) into GLB and run offline GLB/glTF optimization: multi-attribute dedup, foliage overdraw pruning, Policy-A atlas/skinned merging, and `MSFT_lod` proofing |
+| `awake-game-hud-design` | Design and simplify gameplay HUDs, prioritize contextual actions and verify interactive controls across game states and viewport sizes |
 | `awake-game-performance` | Performance engineering for Awake games across Desktop, Web (WasmJs), and 4 GB mobile targets: zero-allocation ECS, `StaticTransform`/`FamilySpec` filtering, sparse-set picking, clutter/remote culling, budgeted streaming, deterministic allocation gates, and honest GPU benchmarking |
 | `awake-gif-evidence` | Turn a headless test run into an animated GIF that proves a change in motion, with a before clip for a fix, under 1 MB each |
 | `awake-motion-net-verification` | Verify multiplayer movement, client prediction, server reconciliation (`Correction.Blend`/`Shift`/`Snap`), `>60 Hz` (`90`/`120`/`240 Hz`) 0-fixed-step interpolation smoothness, and client–server speed parity |

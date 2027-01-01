@@ -4,7 +4,7 @@ description: Audit or remediate an Awake Compose screen, screenshot, or web refe
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-09-08'
+  last-updated: '2027-01-01'
 ---
 
 # Awake UI Design Audit
@@ -28,6 +28,14 @@ smallest corrections supported by that evidence. Fix P0/P1 findings first, then 
 P2/P3 items. Do not silently redesign a reference, change unobserved states, or promote a
 product pattern into the shared design system. Report any deferred finding and the verification
 run after the correction.
+
+## Gameplay reviews
+
+For a cluttered HUD or too many action rows, apply
+[awake-game-hud-design](../awake-game-hud-design/SKILL.md). Identify the decision each persistent
+group supports and any world target it obscures. Compare matching playable states before and
+after. Inspect empty, selected, blocked and interrupted states separately from spectator footage.
+Flag lost access or obscured play, rather than counting rows as a defect.
 
 ## Evidence first
 
